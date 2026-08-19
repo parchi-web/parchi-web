@@ -2,8 +2,8 @@ project_id = "parchi-web"
 
 [auth]
 enabled = true
-site_url = "http://localhost:3000"
-additional_redirect_urls = ["http://localhost:3000/**"]
+site_url = "https://parchi-web.vercel.app"
+additional_redirect_urls = ["http://localhost:3000/**", "https://parchi-web.vercel.app/**"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10
@@ -18,6 +18,15 @@ secure_password_change = true
 otp_length = 6
 otp_expiry = 600
 max_frequency = "60s"
+
+[auth.email.smtp]
+enabled = true
+host = "smtp-relay.brevo.com"
+port = 587
+user = "9e5a28001@smtp-brevo.com"
+pass = "env(SMTP_key)"
+admin_email = "noreply@parchi.shrvan.xyz"
+sender_name = "Parchi"
 
 [auth.email.template.magic_link]
 subject = "Your Parchi sign in code"
