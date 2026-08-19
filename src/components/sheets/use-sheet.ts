@@ -1,8 +1,8 @@
 "use client";
 
-import { parseAsString, useQueryState } from "nuqs";
+import { parseAsBoolean, parseAsString, useQueryState } from "nuqs";
 
-export type SheetName = "document-upload" | "person-add" | "provenance";
+export type SheetName = "document-upload" | "person-add";
 
 export function useSheet() {
   const [sheet, setSheet] = useQueryState("sheet", parseAsString);
@@ -21,6 +21,26 @@ export function useSheet() {
     },
     isOpen(name: SheetName) {
       return sheet === name;
+    },
+  };
+}
+
+export function useDock() {
+  const [open, setOpen] = useQueryState(
+    "source",
+    parseAsBoolean.withDefault(true),
+  );
+
+  return {
+    isOpen: open,
+    open() {
+      void setOpen(true);
+    },
+    close() {
+      void setOpen(false);
+    },
+    toggle() {
+      void setOpen(!open);
     },
   };
 }

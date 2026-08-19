@@ -4,23 +4,77 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  DashboardSquare01Icon,
+  Home01Icon,
   File01Icon,
   UserGroupIcon,
+  ChartLineData01Icon,
   Settings01Icon,
-  Logout01Icon,
+  Message01Icon,
+  SidebarLeftIcon,
 } from "@hugeicons/core-free-icons";
 
 import { Mark } from "@/components/icons";
+import { NavUser } from "@/components/nav-user";
 import * as S from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 
-const nav = [
-  { href: "/dashboard", label: "Overview", icon: DashboardSquare01Icon },
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof Home01Icon;
+  soon?: boolean;
+};
+
+const primary: NavItem[] = [
+  { href: "/dashboard", label: "Overview", icon: Home01Icon },
   { href: "/documents", label: "Documents", icon: File01Icon },
   { href: "/people", label: "People", icon: UserGroupIcon },
-  { href: "/settings", label: "Settings", icon: Settings01Icon },
+  { href: "/trends", label: "Trends", icon: ChartLineData01Icon, soon: true },
 ];
+
+const secondary: NavItem[] = [
+  { href: "/settings", label: "Settings", icon: Settings01Icon },
+  { href: "/feedback", label: "Feedback", icon: Message01Icon, soon: true },
+];
+
+function NavList({ items, pathname }: { items: NavItem[]; pathname: string }) {
+  return (
+    <S.SidebarMenu className="gap-px">
+      {items.map(({ href, label, icon, soon }) => {
+        const active = pathname === href || pathname.startsWith(`${href}/`);
+        return (
+          <S.SidebarMenuItem key={href}>
+            <S.SidebarMenuButton
+              asChild={!soon}
+              isActive={active}
+              tooltip={label}
+              className={cn(
+                "h-9 gap-2.5 rounded-lg px-2.5 text-[0.8125rem] font-normal text-sidebar-foreground",
+                "[&_svg]:size-[1.0625rem] [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+                "bg-transparent hover:bg-ink/[0.055] hover:text-foreground",
+                "data-[active=true]:bg-paper data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:shadow-[0_1px_2px_rgba(22,19,31,0.06)] data-[active=true]:[&_svg]:text-foreground",
+                soon && "pointer-events-none opacity-40",
+              )}
+            >
+              {soon ? (
+                <span className="flex w-full items-center gap-2.5">
+                  <HugeiconsIcon icon={icon} strokeWidth={1.5} />
+                  <span>{label}</span>
+                </span>
+              ) : (
+                <Link href={href}>
+                  <HugeiconsIcon icon={icon} strokeWidth={active ? 1.9 : 1.5} />
+                  <span>{label}</span>
+                </Link>
+              )}
+            </S.SidebarMenuButton>
+          </S.SidebarMenuItem>
+        );
+      })}
+    </S.SidebarMenu>
+  );
+}
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -28,73 +82,46 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
 
   return (
-    <S.Sidebar collapsible="icon" className="border-r-0">
-      <S.SidebarHeader className="flex flex-row items-center justify-between">
-        {collapsed ? (
-          <S.SidebarMenu>
-            <S.SidebarMenuItem>
-              <S.SidebarMenuButton
-                onClick={toggleSidebar}
-                className="rounded-lg"
-                tooltip="Parchi"
-              >
-                <Mark size={20} className="shrink-0" />
-              </S.SidebarMenuButton>
-            </S.SidebarMenuItem>
-          </S.SidebarMenu>
-        ) : (
-          <div className="flex items-center gap-2.5 px-2 py-1">
-            <Mark size={20} className="shrink-0" />
-            <span className="font-heading text-base font-semibold tracking-tight">
+    <S.Sidebar collapsible="icon">
+      <S.SidebarHeader className="h-14 flex-row items-center justify-between px-3">
+        <button
+          type="button"
+          onClick={collapsed ? toggleSidebar : undefined}
+          className="flex items-center gap-2.5 outline-none"
+        >
+          <Mark size={17} className="shrink-0" />
+          {!collapsed && (
+            <span className="text-[0.875rem] font-medium tracking-tight">
               parchi
             </span>
-          </div>
+          )}
+        </button>
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label="Collapse sidebar"
+            className="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <HugeiconsIcon icon={SidebarLeftIcon} size={17} strokeWidth={1.6} />
+          </button>
         )}
-        {!collapsed && <S.SidebarTrigger className="rounded-lg" />}
       </S.SidebarHeader>
 
-      <S.SidebarContent>
-        <S.SidebarGroup>
-          <S.SidebarGroupLabel>Record</S.SidebarGroupLabel>
+      <S.SidebarContent className="px-2">
+        <S.SidebarGroup className="gap-1 p-0 pt-1">
+          <S.SidebarGroupLabel className="h-7 px-2.5 text-[0.6875rem] font-normal tracking-normal text-muted-foreground">
+            Record
+          </S.SidebarGroupLabel>
           <S.SidebarGroupContent>
-            <S.SidebarMenu className="gap-1">
-              {nav.map(({ href, label, icon }) => {
-                const active =
-                  pathname === href || pathname.startsWith(`${href}/`);
-                return (
-                  <S.SidebarMenuItem key={href}>
-                    <S.SidebarMenuButton
-                      asChild
-                      isActive={active}
-                      tooltip={label}
-                      className="rounded-lg font-medium"
-                    >
-                      <Link href={href}>
-                        <HugeiconsIcon
-                          icon={icon}
-                          size={20}
-                          strokeWidth={active ? 2 : 1.5}
-                        />
-                        <span>{label}</span>
-                      </Link>
-                    </S.SidebarMenuButton>
-                  </S.SidebarMenuItem>
-                );
-              })}
-            </S.SidebarMenu>
+            <NavList items={primary} pathname={pathname} />
           </S.SidebarGroupContent>
         </S.SidebarGroup>
       </S.SidebarContent>
 
-      <S.SidebarFooter>
-        <S.SidebarMenu>
-          <S.SidebarMenuItem>
-            <S.SidebarMenuButton className="rounded-lg" tooltip="Sign out">
-              <HugeiconsIcon icon={Logout01Icon} size={20} strokeWidth={1.5} />
-              <span>Sign out</span>
-            </S.SidebarMenuButton>
-          </S.SidebarMenuItem>
-        </S.SidebarMenu>
+      <S.SidebarFooter className="gap-2 px-2 pb-3">
+        <NavList items={secondary} pathname={pathname} />
+        <NavUser />
       </S.SidebarFooter>
     </S.Sidebar>
   );
