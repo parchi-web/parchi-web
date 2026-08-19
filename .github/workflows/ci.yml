@@ -1,0 +1,83 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # The PRD requires that real patient data never reaches CI, "enforced by a
+  # test rather than by discipline". This is that test, and it runs first.
+  no-patient-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject committed documents and secrets
+        run: |
+          set -euo pipefail
+          fail=0
+
+          offenders=$(git ls-files \
+            | grep -Ei '\.(pdf|jpe?g|png|tiff?|dcm|heic)$' \
+            | grep -v '^docs/' || true)
+          if [ -n "$offenders" ]; then
+            echo "::error::Document or image files committed outside docs/:"
+            echo "$offenders"
+            fail=1
+          fi
+
+          if git ls-files | grep -Eq '^(golden-set|fixtures/real)/'; then
+            echo "::error::Golden set or real fixtures committed. These live outside the repo."
+            fail=1
+          fi
+
+          if git ls-files | grep -Eq '(^|/)\.env$|(^|/)\.env\.(local|production)$|\.(key|pem)$'; then
+            echo "::error::Secret material committed."
+            fail=1
+          fi
+
+          exit $fail
+
+  web:
+    runs-on: ubuntu-latest
+    needs: no-patient-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+  extraction:
+    runs-on: ubuntu-latest
+    needs: no-patient-data
+    defaults:
+      run:
+        working-directory: services/extraction
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: pytest -q
+
+  # Placeholder for the merge-blocking eval gate. It is wired into CI from the
+  # first commit so it can never be described as "added later": field-level F1,
+  # classification accuracy, hallucination rate, page completeness, cost and
+  # p95 latency, each stratified by lab tier rather than averaged (audit A4).
+  eval-gate:
+    runs-on: ubuntu-latest
+    needs: extraction
+    steps:
+      - uses: actions/checkout@v4
+      - name: Golden-set eval gate
+        run: |
+          echo "Eval gate not yet implemented — v0 deliverable."
+          echo "Blocks merges once services/extraction/eval is populated."

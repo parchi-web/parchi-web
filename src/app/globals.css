@@ -1,0 +1,15 @@
+/* Design tokens are owned directly and edited by hand. Keep component styles
+   consuming these variables via semantic classes rather than literal values. */
+:root {
+  --radius: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}

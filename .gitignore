@@ -1,0 +1,45 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# next
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# env & secrets — never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# PHI — never commit, enforced by CI (see .github/workflows/ci.yml)
+fixtures/real/
+golden-set/
+*.pdf
+!docs/**/*.pdf
+
+# agent rule files — local only
+AGENTS.md
+CLAUDE.md
+.claude/
+.agents/
+
+# build & tooling
+coverage/
+dist/
+.vercel
+.DS_Store
+*.log
