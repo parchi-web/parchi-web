@@ -43,3 +43,6 @@ dist/
 .vercel
 .DS_Store
 *.log
+
+# local tooling artifacts
+.playwright-cli/
