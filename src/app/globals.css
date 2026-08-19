@@ -94,7 +94,7 @@
 :root {
   --radius: 0.375rem;
   --font-sans: "e-Ukraine", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-mono: "e-Ukraine", system-ui, sans-serif;
 
   --ink: #16131f;
   --drape: #c3d3c9;

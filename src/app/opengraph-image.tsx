@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 import { brand } from "@/lib/site";
 
@@ -42,7 +44,26 @@ function Value({ y }: { y: number }) {
 
 const HEADLINE = ["Ten years of", "hospital paper,", "one search box"] as const;
 
-export default function OpengraphImage() {
+async function font(file: string) {
+  try {
+    const data = await readFile(path.join(process.cwd(), "public/fonts", file));
+    return Uint8Array.from(data).buffer as ArrayBuffer;
+  } catch {
+    return null;
+  }
+}
+
+export default async function OpengraphImage() {
+  const [bold, regular] = await Promise.all([
+    font("e-Ukraine-Bold.otf"),
+    font("e-Ukraine-Regular.otf"),
+  ]);
+
+  const fonts = [
+    bold && { name: "e-Ukraine", data: bold, weight: 700 as const },
+    regular && { name: "e-Ukraine", data: regular, weight: 400 as const },
+  ].filter(Boolean) as { name: string; data: ArrayBuffer; weight: 400 | 700 }[];
+
   return new ImageResponse(
     <div
       style={{
@@ -51,7 +72,7 @@ export default function OpengraphImage() {
         display: "flex",
         background: brand.drape,
         color: brand.ink,
-        fontFamily: "sans-serif",
+        fontFamily: fonts.length ? "e-Ukraine" : "sans-serif",
       }}
     >
       <div
@@ -276,6 +297,6 @@ export default function OpengraphImage() {
         </div>
       </div>
     </div>,
-    size,
+    { ...size, fonts: fonts.length ? fonts : undefined },
   );
 }

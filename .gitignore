@@ -49,3 +49,7 @@ dist/
 
 # transient secrets
 .dbpw.tmp
+
+# supabase local state
+supabase/.temp/
+.branches/

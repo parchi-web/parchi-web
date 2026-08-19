@@ -76,7 +76,7 @@ export function NavUser() {
             <DropdownMenuSeparator className="my-0" />
 
             <DropdownMenuItem asChild className="gap-2.5 rounded-none px-3 py-2.5 text-[0.8125rem]">
-              <Link href="/settings">
+              <Link href="/account">
                 <HugeiconsIcon icon={UserCircleIcon} size={17} strokeWidth={1.5} />
                 Account
               </Link>
