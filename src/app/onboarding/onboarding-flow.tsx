@@ -54,6 +54,7 @@ export function OnboardingFlow({ email }: { email: string }) {
 
   const [step, setStep] = useQueryState("step", parseAsInteger.withDefault(1));
   const [name, setName] = useState("");
+  const [touchedSubject, setTouchedSubject] = useState(false);
   const [subjectName, setSubjectName] = useState("");
   const [relationship, setRelationship] =
     useState<(typeof RELATIONSHIPS)[number]["value"]>("self");
@@ -68,10 +69,7 @@ export function OnboardingFlow({ email }: { email: string }) {
       if (name.trim()) {
         await setDisplayName.mutateAsync({ displayName: name.trim() });
       }
-      const who =
-        relationship === "self"
-          ? name.trim() || email.split("@")[0]!
-          : subjectName.trim();
+      const who = subjectName.trim();
       if (who) {
         await createSubject.mutateAsync({ fullName: who, relationship });
       }
@@ -86,7 +84,7 @@ export function OnboardingFlow({ email }: { email: string }) {
     step === 1
       ? name.trim().length > 0
       : step === 2
-        ? relationship === "self" || subjectName.trim().length > 0
+        ? subjectName.trim().length > 0
         : true;
 
   return (
@@ -174,19 +172,28 @@ export function OnboardingFlow({ email }: { email: string }) {
                 ))}
               </div>
 
-              {relationship !== "self" && (
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="subject">their name</Label>
-                  <Input
-                    id="subject"
-                    autoFocus
-                    placeholder="As printed on their reports"
-                    value={subjectName}
-                    onChange={(e) => setSubjectName(e.target.value)}
-                    className="h-12 rounded-md bg-paper"
-                  />
-                </div>
-              )}
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="subject">
+                  {relationship === "self"
+                    ? "your name, as printed on your reports"
+                    : "their name, as printed on their reports"}
+                </Label>
+                <Input
+                  id="subject"
+                  autoFocus
+                  placeholder="Priya Nair"
+                  value={subjectName}
+                  onChange={(e) => {
+                    setTouchedSubject(true);
+                    setSubjectName(e.target.value);
+                  }}
+                  className="h-12 rounded-md bg-paper"
+                />
+                <p className="text-[0.75rem] leading-relaxed text-pencil">
+                  Labs print names inconsistently. Parchi matches documents on
+                  this, and never merges two people automatically.
+                </p>
+              </div>
             </>
           )}
 
@@ -237,7 +244,11 @@ export function OnboardingFlow({ email }: { email: string }) {
         )}
         <Button
           disabled={!canContinue || busy}
-          onClick={() => (step === 3 ? void finish() : void setStep(step + 1))}
+          onClick={() => {
+            if (step === 1 && !touchedSubject) setSubjectName(name.trim());
+            if (step === 3) void finish();
+            else void setStep(step + 1);
+          }}
           className="h-12 flex-1 rounded-md"
         >
           {busy ? "Setting up" : step === 3 ? "Open my record" : "Continue"}
