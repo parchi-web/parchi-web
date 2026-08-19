@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../components/art.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -81,6 +82,8 @@
   --color-ink: var(--ink);
   --color-paper: var(--paper);
   --color-drape: var(--drape);
+  --color-graphite: var(--graphite);
+  --color-pencil: var(--pencil);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -95,6 +98,12 @@
 
   --ink: #16131f;
   --drape: #c3d3c9;
+  --graphite: #3f4750;
+  --pencil: #5d6670;
+  --grid: rgba(22, 19, 31, 0.08);
+  --grid-fine: rgba(22, 19, 31, 0.038);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --paper-drop: drop-shadow(0 18px 26px rgba(22, 19, 31, 0.22));
   --paper: #fcfbf8;
   --marker: #cdf525;
   --flag: #a93520;
@@ -145,4 +154,13 @@
   background-image: radial-gradient(var(--dot) 1px, transparent 1px);
   background-size: 16px 16px;
   background-position: -1px -1px;
+}
+
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-33.333%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[ticker_38s_linear_infinite\] { animation: none; }
 }

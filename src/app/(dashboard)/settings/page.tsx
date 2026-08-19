@@ -20,7 +20,7 @@ const controls = [
   {
     icon: Delete02Icon,
     title: "Delete a record",
-    body: "Designed so deleting destroys the record's key, leaving backups holding only ciphertext. Not built yet — the backup-restore test will be published before this is claimed in the present tense.",
+    body: "Designed so deleting destroys the record's key, leaving backups holding only ciphertext. Not built yet, the backup-restore test will be published before this is claimed in the present tense.",
     action: "Delete",
   },
   {

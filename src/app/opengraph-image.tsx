@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { brand } from "@/lib/site";
 
 export const alt =
-  "Parchi — ten years of hospital paper, one search box. A pathology slip with the haemoglobin row highlighted.";
+  "Parchi, ten years of hospital paper, one search box. A pathology slip with the haemoglobin row highlighted.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
