@@ -53,3 +53,5 @@ dist/
 # supabase local state
 supabase/.temp/
 .branches/
+
+.vercel
