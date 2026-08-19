@@ -61,7 +61,7 @@ const footer: NavItem[] = [
 
 function NavList({ items, pathname }: { items: NavItem[]; pathname: string }) {
   return (
-    <S.SidebarMenu className="gap-px">
+    <S.SidebarMenu className="gap-1">
       {items.map(({ href, label, icon, soon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
