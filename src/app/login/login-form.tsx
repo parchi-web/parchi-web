@@ -20,7 +20,7 @@ const PENDING_KEY = "parchi.pending-email";
 export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") ?? "/dashboard";
+  const next = params.get("next") ?? "/after-login";
 
   const [step, setStep] = useQueryState(
     "step",

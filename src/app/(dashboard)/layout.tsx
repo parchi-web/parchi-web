@@ -8,17 +8,24 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { api } from "@/lib/trpc/server";
 import { AppSidebar } from "./sidebar";
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const trpc = await api();
+  const profile = await trpc.profile.me();
+
   return (
     <TooltipProvider delayDuration={200}>
       <SidebarProvider className="bg-background">
-        <AppSidebar />
+        <AppSidebar
+          name={profile?.display_name ?? profile?.email?.split("@")[0] ?? "Account"}
+          email={profile?.email ?? ""}
+        />
         <SidebarInset className="min-h-0 bg-transparent">
           <div className="flex h-13 shrink-0 items-center gap-3 px-4 md:hidden">
             <SidebarTrigger className="rounded-lg" />

@@ -97,7 +97,13 @@ function NavList({ items, pathname }: { items: NavItem[]; pathname: string }) {
   );
 }
 
-export function AppSidebar() {
+export function AppSidebar({
+  name,
+  email,
+}: {
+  name: string;
+  email: string;
+}) {
   const pathname = usePathname();
   const { state, toggleSidebar } = useSidebar();
   const collapsed = state === "collapsed";
@@ -144,7 +150,7 @@ export function AppSidebar() {
 
       <S.SidebarFooter className="gap-2 px-2 pb-3">
         <NavList items={footer} pathname={pathname} />
-        <NavUser />
+        <NavUser name={name} email={email} />
       </S.SidebarFooter>
     </S.Sidebar>
   );

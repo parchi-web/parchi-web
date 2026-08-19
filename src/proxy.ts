@@ -10,6 +10,7 @@ const PROTECTED = [
   "/settings",
   "/account",
   "/onboarding",
+  "/after-login",
 ];
 
 export async function proxy(request: NextRequest) {

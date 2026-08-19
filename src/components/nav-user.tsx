@@ -2,11 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Logout01Icon, UserCircleIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 
-import { useTRPC } from "@/lib/trpc/client";
 import { createClient } from "@/lib/supabase/client";
 import { UserAvatar } from "@/components/user-avatar";
 import {
@@ -16,7 +14,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import * as S from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar";
 
@@ -42,36 +39,17 @@ function Identity({
   );
 }
 
-export function NavUser() {
+export function NavUser({ name, email }: { name: string; email: string }) {
   const router = useRouter();
-  const trpc = useTRPC();
   const { isMobile, state } = useSidebar();
   const collapsed = state === "collapsed";
 
-  const { data, isPending } = useQuery(trpc.profile.me.queryOptions());
 
   async function signOut() {
     await createClient().auth.signOut();
     router.replace("/login");
     router.refresh();
   }
-
-  if (isPending) {
-    return (
-      <div className="flex h-13 items-center gap-2.5 rounded-md border bg-paper px-2.5">
-        <Skeleton className="size-[30px] shrink-0 rounded-full" />
-        {!collapsed && (
-          <div className="flex flex-1 flex-col gap-1.5">
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-2.5 w-32" />
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  const email = data?.email ?? "";
-  const name = data?.display_name || email.split("@")[0] || "Account";
 
   return (
     <S.SidebarMenu>
