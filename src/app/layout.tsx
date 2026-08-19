@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { TrpcProvider } from "@/lib/trpc/client";
 import { Toaster } from "@/components/toaster";
 import { shortTagline, siteName, siteUrl, tagline } from "@/lib/site";
 import "./globals.css";
@@ -53,7 +54,7 @@ export default function RootLayout({
     <html lang="en-IN">
       <body className="antialiased">
         <NuqsAdapter>
-          {children}
+          <TrpcProvider>{children}</TrpcProvider>
           <Toaster />
         </NuqsAdapter>
       </body>
