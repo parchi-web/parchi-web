@@ -6,10 +6,12 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Home01Icon,
   File01Icon,
-  UserGroupIcon,
+  Calendar03Icon,
   ChartLineData01Icon,
-  Settings01Icon,
   Message01Icon,
+  UserGroupIcon,
+  Share08Icon,
+  Settings01Icon,
   SidebarLeftIcon,
 } from "@hugeicons/core-free-icons";
 
@@ -26,16 +28,35 @@ type NavItem = {
   soon?: boolean;
 };
 
-const primary: NavItem[] = [
-  { href: "/dashboard", label: "Overview", icon: Home01Icon },
-  { href: "/documents", label: "Documents", icon: File01Icon },
-  { href: "/people", label: "People", icon: UserGroupIcon },
-  { href: "/trends", label: "Trends", icon: ChartLineData01Icon, soon: true },
+type NavGroup = { label: string; items: NavItem[] };
+
+const groups: NavGroup[] = [
+  {
+    label: "Home",
+    items: [
+      { href: "/dashboard", label: "Overview", icon: Home01Icon },
+      { href: "/ask", label: "Ask Parchi", icon: Message01Icon },
+    ],
+  },
+  {
+    label: "Records",
+    items: [
+      { href: "/documents", label: "Documents", icon: File01Icon },
+      { href: "/timeline", label: "Timeline", icon: Calendar03Icon, soon: true },
+      { href: "/trends", label: "Trends", icon: ChartLineData01Icon, soon: true },
+    ],
+  },
+  {
+    label: "People",
+    items: [
+      { href: "/people", label: "Family", icon: UserGroupIcon },
+      { href: "/sharing", label: "Sharing", icon: Share08Icon, soon: true },
+    ],
+  },
 ];
 
-const secondary: NavItem[] = [
+const footer: NavItem[] = [
   { href: "/settings", label: "Settings", icon: Settings01Icon },
-  { href: "/feedback", label: "Feedback", icon: Message01Icon, soon: true },
 ];
 
 function NavList({ items, pathname }: { items: NavItem[]; pathname: string }) {
@@ -48,7 +69,7 @@ function NavList({ items, pathname }: { items: NavItem[]; pathname: string }) {
             <S.SidebarMenuButton
               asChild={!soon}
               isActive={active}
-              tooltip={label}
+              tooltip={soon ? `${label} (soon)` : label}
               className={cn(
                 "h-9 gap-2.5 rounded-md px-2.5 text-[0.8125rem] font-normal text-sidebar-foreground",
                 "[&_svg]:size-[1.0625rem] [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
@@ -108,19 +129,21 @@ export function AppSidebar() {
         )}
       </S.SidebarHeader>
 
-      <S.SidebarContent className="px-2">
-        <S.SidebarGroup className="gap-1 p-0 pt-1">
-          <S.SidebarGroupLabel className="h-7 px-2.5 text-[0.6875rem] font-normal tracking-normal text-muted-foreground">
-            Record
-          </S.SidebarGroupLabel>
-          <S.SidebarGroupContent>
-            <NavList items={primary} pathname={pathname} />
-          </S.SidebarGroupContent>
-        </S.SidebarGroup>
+      <S.SidebarContent className="gap-1 px-2">
+        {groups.map((g) => (
+          <S.SidebarGroup key={g.label} className="gap-1 p-0 pt-1">
+            <S.SidebarGroupLabel className="h-7 px-2.5 text-[0.6875rem] font-normal tracking-normal text-muted-foreground">
+              {g.label}
+            </S.SidebarGroupLabel>
+            <S.SidebarGroupContent>
+              <NavList items={g.items} pathname={pathname} />
+            </S.SidebarGroupContent>
+          </S.SidebarGroup>
+        ))}
       </S.SidebarContent>
 
       <S.SidebarFooter className="gap-2 px-2 pb-3">
-        <NavList items={secondary} pathname={pathname} />
+        <NavList items={footer} pathname={pathname} />
         <NavUser />
       </S.SidebarFooter>
     </S.Sidebar>

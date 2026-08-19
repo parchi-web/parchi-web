@@ -28,7 +28,7 @@ host = "smtp-relay.brevo.com"
 port = 587
 user = "9e5a28001@smtp-brevo.com"
 pass = "env(SMTP_key)"
-admin_email = "noreply@parchi.shrvan.xyz"
+admin_email = "noreply@shrvan.xyz"
 sender_name = "Parchi"
 
 [auth.email.template.magic_link]
