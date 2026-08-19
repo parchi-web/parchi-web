@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
     default: siteName,
-    template: `%s | ${siteName}`,
+    template: `${siteName} | %s`,
   },
   description: tagline,
   applicationName: siteName,

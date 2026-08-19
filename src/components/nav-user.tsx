@@ -1,19 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Logout01Icon,
-  Settings01Icon,
-  Download04Icon,
-  UnfoldMoreIcon,
-} from "@hugeicons/core-free-icons";
+import { Logout01Icon, UserCircleIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/user-avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -21,10 +16,23 @@ import * as S from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar";
 
 const user = {
-  name: "Shrvan",
-  email: "alignnetworkxyz@gmail.com",
-  initials: "SB",
+  name: "shrvan",
+  email: "benkeshrvan@gmail.com",
 };
+
+function Identity({ size = 30 }: { size?: number }) {
+  return (
+    <>
+      <UserAvatar seed={user.email} size={size} className="shrink-0" />
+      <div className="grid flex-1 text-left leading-tight">
+        <span className="truncate text-[0.8125rem] font-medium">{user.name}</span>
+        <span className="truncate text-[0.75rem] text-muted-foreground">
+          {user.email}
+        </span>
+      </div>
+    </>
+  );
+}
 
 export function NavUser() {
   const { isMobile, state } = useSidebar();
@@ -37,23 +45,13 @@ export function NavUser() {
           <DropdownMenuTrigger asChild>
             <S.SidebarMenuButton
               size="lg"
-              className="h-12 gap-2.5 rounded-md bg-transparent px-2 hover:bg-ink/[0.055] data-open:bg-paper"
+              className="h-13 gap-2.5 rounded-md border bg-paper px-2.5 hover:bg-paper data-[state=open]:bg-paper"
             >
-              <Avatar className="size-7 rounded-sm">
-                <AvatarFallback className="rounded-sm bg-ink text-[0.6875rem] font-medium text-paper">
-                  {user.initials}
-                </AvatarFallback>
-              </Avatar>
-              {!collapsed && (
+              {collapsed ? (
+                <UserAvatar seed={user.email} size={26} className="shrink-0" />
+              ) : (
                 <>
-                  <div className="grid flex-1 text-left leading-tight">
-                    <span className="truncate text-[0.8125rem] font-medium">
-                      {user.name}
-                    </span>
-                    <span className="truncate text-[0.6875rem] text-muted-foreground">
-                      {user.email}
-                    </span>
-                  </div>
+                  <Identity />
                   <HugeiconsIcon
                     icon={UnfoldMoreIcon}
                     size={15}
@@ -66,43 +64,32 @@ export function NavUser() {
           </DropdownMenuTrigger>
 
           <DropdownMenuContent
-            side={isMobile ? "bottom" : "right"}
-            align="end"
+            side={isMobile ? "bottom" : "top"}
+            align="start"
             sideOffset={8}
-            className="min-w-60 rounded-md p-1.5"
+            className="w-(--radix-dropdown-menu-trigger-width) min-w-60 rounded-md p-0"
           >
-            <DropdownMenuLabel className="flex items-center gap-2.5 px-2 py-2 font-normal">
-              <Avatar className="size-7 rounded-sm">
-                <AvatarFallback className="rounded-sm bg-ink text-[0.6875rem] font-medium text-paper">
-                  {user.initials}
-                </AvatarFallback>
-              </Avatar>
-              <div className="grid flex-1 leading-tight">
-                <span className="truncate text-[0.8125rem] font-medium">
-                  {user.name}
-                </span>
-                <span className="truncate text-[0.6875rem] text-muted-foreground">
-                  {user.email}
-                </span>
-              </div>
-            </DropdownMenuLabel>
+            <div className="flex items-center gap-2.5 px-3 py-3">
+              <Identity />
+            </div>
 
-            <DropdownMenuSeparator />
+            <DropdownMenuSeparator className="my-0" />
 
-            <DropdownMenuItem className="gap-2.5 rounded-sm px-2 py-2 text-[0.8125rem]">
-              <HugeiconsIcon icon={Settings01Icon} size={16} strokeWidth={1.5} />
-              Settings
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2.5 rounded-sm px-2 py-2 text-[0.8125rem]">
-              <HugeiconsIcon icon={Download04Icon} size={16} strokeWidth={1.5} />
-              Export everything
+            <DropdownMenuItem asChild className="gap-2.5 rounded-none px-3 py-2.5 text-[0.8125rem]">
+              <Link href="/settings">
+                <HugeiconsIcon icon={UserCircleIcon} size={17} strokeWidth={1.5} />
+                Account
+              </Link>
             </DropdownMenuItem>
 
-            <DropdownMenuSeparator />
+            <DropdownMenuSeparator className="my-0" />
 
-            <DropdownMenuItem className="gap-2.5 rounded-sm px-2 py-2 text-[0.8125rem]">
-              <HugeiconsIcon icon={Logout01Icon} size={16} strokeWidth={1.5} />
-              Sign out
+            <DropdownMenuItem
+              variant="destructive"
+              className="gap-2.5 rounded-none px-3 py-2.5 text-[0.8125rem]"
+            >
+              <HugeiconsIcon icon={Logout01Icon} size={17} strokeWidth={1.5} />
+              Log out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
