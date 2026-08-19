@@ -55,12 +55,20 @@ export const appRouter = router({
         z.object({
           fullName: z.string().trim().min(1).max(120),
           relationship: z.enum(RELATIONSHIPS),
+          dateOfBirth: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .optional(),
         }),
       )
       .mutation(async ({ ctx, input }) => {
         const { data, error } = await ctx.supabase.rpc(
           "create_subject_with_access",
-          { p_full_name: input.fullName, p_relationship: input.relationship },
+          {
+            p_full_name: input.fullName,
+            p_relationship: input.relationship,
+            p_date_of_birth: input.dateOfBirth ?? null,
+          },
         );
         if (error) fail(error.message);
         return { id: data as string };
