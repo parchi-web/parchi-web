@@ -10,7 +10,7 @@ import {
 
 import { Mark } from "@/components/icons";
 import { HeroShader } from "@/components/landing/hero-shader";
-import { ViewerPreview } from "@/components/landing/viewer-preview";
+import { ProvenanceDemo } from "@/components/landing/provenance-demo";
 import { Reveal } from "@/components/reveal";
 
 export const metadata: Metadata = {
@@ -81,8 +81,9 @@ export default function LandingPage() {
 
         <div className="relative mx-auto max-w-6xl px-5 pt-24 pb-28 sm:pt-32">
           <Reveal>
-            <p className="text-[0.6875rem] tracking-[0.16em] text-paper/45 uppercase">
+            <p className="flex flex-wrap items-center gap-2 text-[0.6875rem] tracking-[0.16em] text-paper/45 uppercase">
               A personal health record
+              <span className="text-paper/25">/par-chee/</span>
             </p>
             <h1 className="mt-5 max-w-3xl text-[clamp(2.5rem,6.5vw,4.25rem)] leading-[0.98] font-bold tracking-tight uppercase text-balance">
               Every page you were handed,{" "}
@@ -98,7 +99,20 @@ export default function LandingPage() {
           </Reveal>
 
           <Reveal delay={0.14}>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
+            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[0.8125rem] text-paper/45">
+              {[
+                "originals kept, never altered",
+                "deleting destroys the key",
+                "export everything, any time",
+              ].map((t) => (
+                <li key={t} className="flex items-center gap-2">
+                  <span className="size-1 rounded-full bg-marker" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
                 href="/login?intent=start"
                 className="inline-flex items-center gap-2 rounded-md bg-marker px-5 py-3 text-[0.9375rem] font-medium text-ink transition-opacity hover:opacity-90"
@@ -128,15 +142,15 @@ export default function LandingPage() {
                 A number you can click back to the paper
               </h2>
               <p className="max-w-xl text-[0.9375rem] leading-relaxed text-paper/55">
-                Anything that cannot be traced to a region of a page is thrown away
-                rather than shown to you.
+                Ask one of these against a real report. Anything that cannot be
+                traced to a region of a page is thrown away rather than shown.
               </p>
             </div>
           </Reveal>
 
           <Reveal delay={0.1}>
             <div className="mt-10">
-              <ViewerPreview />
+              <ProvenanceDemo />
             </div>
           </Reveal>
         </div>
