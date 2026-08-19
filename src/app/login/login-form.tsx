@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
@@ -11,18 +12,31 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { UserAvatar } from "@/components/user-avatar";
 
-type Stage = "email" | "code";
+const STEPS = ["email", "code"] as const;
+const PENDING_KEY = "parchi.pending-email";
 
 export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next") ?? "/dashboard";
 
-  const [stage, setStage] = useState<Stage>("email");
+  const [step, setStep] = useQueryState(
+    "step",
+    parseAsStringLiteral(STEPS).withDefault("email"),
+  );
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem(PENDING_KEY);
+    if (saved) setEmail(saved);
+    if (step === "code" && !saved) void setStep("email");
+    setReady(true);
+  }, [step, setStep]);
 
   async function sendCode(e: React.FormEvent) {
     e.preventDefault();
@@ -40,7 +54,8 @@ export function LoginForm() {
       toast.error(error.message);
       return;
     }
-    setStage("code");
+    sessionStorage.setItem(PENDING_KEY, address);
+    void setStep("code");
     toast.success("Code sent. Check your inbox.");
   }
 
@@ -58,22 +73,29 @@ export function LoginForm() {
       toast.error(error.message);
       return;
     }
+    sessionStorage.removeItem(PENDING_KEY);
     router.replace(next);
     router.refresh();
   }
 
-  if (stage === "code") {
+  function back() {
+    sessionStorage.removeItem(PENDING_KEY);
+    setCode("");
+    void setStep("email");
+  }
+
+  if (!ready) return <div className="h-56" />;
+
+  if (step === "code") {
     return (
       <div className="flex flex-col gap-6">
         <button
           type="button"
-          onClick={() => {
-            setStage("email");
-            setCode("");
-          }}
-          className="flex w-fit items-center gap-1.5 text-[0.8125rem] text-pencil transition-colors hover:text-ink"
+          onClick={back}
+          className="flex w-fit items-center gap-2 text-[0.8125rem] text-pencil transition-colors hover:text-ink"
         >
           <HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={1.8} />
+          <UserAvatar seed={email} size={20} />
           {email}
         </button>
 
@@ -105,7 +127,7 @@ export function LoginForm() {
         <p className="text-[0.75rem] leading-relaxed text-pencil">
           {busy
             ? "Checking the code."
-            : "It expires in a few minutes. Nothing is stored until you use it."}
+            : "It expires in a few minutes and can be used once."}
         </p>
       </div>
     );
@@ -113,6 +135,13 @@ export function LoginForm() {
 
   return (
     <form onSubmit={sendCode} className="flex flex-col gap-5">
+      <div className="flex items-center gap-3">
+        <UserAvatar seed={email || "parchi"} size={40} />
+        <p className="text-[0.75rem] leading-relaxed text-pencil">
+          Your avatar is drawn from your address, so no photo is ever needed.
+        </p>
+      </div>
+
       <div className="flex flex-col gap-2">
         <Label htmlFor="email">email address</Label>
         <Input
