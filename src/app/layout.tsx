@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/toaster";
 import { shortTagline, siteName, siteUrl, tagline } from "@/lib/site";
 import "./globals.css";
 
@@ -54,12 +54,7 @@ export default function RootLayout({
       <body className="antialiased">
         <NuqsAdapter>
           {children}
-          <Toaster
-            position="bottom-right"
-            offset={20}
-            gap={10}
-            toastOptions={{ duration: 5000 }}
-          />
+          <Toaster />
         </NuqsAdapter>
       </body>
     </html>

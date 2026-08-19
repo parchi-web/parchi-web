@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { Mark } from "@/components/icons";
-import { DitherGradient } from "@/components/dither-kit/gradient";
+import { LoginCover } from "@/components/login-cover";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = {
@@ -15,23 +15,7 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-dvh lg:grid-cols-2">
       <section className="relative hidden overflow-hidden bg-ink lg:flex lg:flex-col lg:justify-between">
-        <DitherGradient
-          from={73}
-          to="transparent"
-          direction="up"
-          cell={3}
-          opacity={0.34}
-          bloom="low"
-          className="pointer-events-none absolute inset-0"
-        />
-        <DitherGradient
-          from={140}
-          to="transparent"
-          direction="right"
-          cell={5}
-          opacity={0.16}
-          className="pointer-events-none absolute inset-0"
-        />
+        <LoginCover />
 
         <Link
           href="/"
