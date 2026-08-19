@@ -73,8 +73,8 @@ function NavList({ items, pathname }: { items: NavItem[]; pathname: string }) {
               className={cn(
                 "h-9 gap-2.5 rounded-md px-2.5 text-[0.8125rem] font-normal text-sidebar-foreground",
                 "[&_svg]:size-[1.0625rem] [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
-                "bg-transparent hover:bg-ink/[0.055] hover:text-foreground",
-                "data-[active=true]:bg-paper data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:shadow-[0_1px_2px_rgba(22,19,31,0.06)] data-[active=true]:[&_svg]:text-foreground",
+                "bg-transparent hover:bg-ink/[0.035] hover:text-foreground",
+                "data-[active=true]:bg-ink/[0.055] data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:[&_svg]:text-foreground",
                 soon && "pointer-events-none opacity-40",
               )}
             >

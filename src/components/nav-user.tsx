@@ -58,7 +58,7 @@ export function NavUser({ name, email }: { name: string; email: string }) {
           <DropdownMenuTrigger asChild>
             <S.SidebarMenuButton
               size="lg"
-              className="h-13 gap-2.5 rounded-md border bg-paper px-2.5 hover:bg-paper data-[state=open]:bg-paper"
+              className="h-13 gap-2.5 rounded-md border border-ink/10 bg-transparent px-2.5 hover:bg-ink/[0.035] data-[state=open]:bg-ink/[0.055]"
             >
               {collapsed ? (
                 <UserAvatar seed={email || name} size={26} />
