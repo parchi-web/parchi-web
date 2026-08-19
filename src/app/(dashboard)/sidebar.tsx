@@ -13,7 +13,7 @@ import {
   SidebarLeftIcon,
 } from "@hugeicons/core-free-icons";
 
-import { Mark } from "@/components/icons";
+import { MarkLockup } from "@/components/icons";
 import { NavUser } from "@/components/nav-user";
 import * as S from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -50,7 +50,7 @@ function NavList({ items, pathname }: { items: NavItem[]; pathname: string }) {
               isActive={active}
               tooltip={label}
               className={cn(
-                "h-9 gap-2.5 rounded-lg px-2.5 text-[0.8125rem] font-normal text-sidebar-foreground",
+                "h-9 gap-2.5 rounded-md px-2.5 text-[0.8125rem] font-normal text-sidebar-foreground",
                 "[&_svg]:size-[1.0625rem] [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
                 "bg-transparent hover:bg-ink/[0.055] hover:text-foreground",
                 "data-[active=true]:bg-paper data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:shadow-[0_1px_2px_rgba(22,19,31,0.06)] data-[active=true]:[&_svg]:text-foreground",
@@ -89,7 +89,7 @@ export function AppSidebar() {
           onClick={collapsed ? toggleSidebar : undefined}
           className="flex items-center gap-2.5 outline-none"
         >
-          <Mark size={17} className="shrink-0" />
+          <MarkLockup size={24} />
           {!collapsed && (
             <span className="text-[0.875rem] font-medium tracking-tight">
               parchi

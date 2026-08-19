@@ -28,7 +28,7 @@ export function useSheet() {
 export function useDock() {
   const [open, setOpen] = useQueryState(
     "source",
-    parseAsBoolean.withDefault(true),
+    parseAsBoolean.withDefault(false),
   );
 
   return {

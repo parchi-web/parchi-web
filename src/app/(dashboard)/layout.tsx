@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import { GlobalSheets } from "@/components/sheets/global-sheets";
-import { Mark } from "@/components/icons";
+import { MarkLockup } from "@/components/icons";
 import {
   SidebarInset,
   SidebarProvider,
@@ -23,7 +23,7 @@ export default function DashboardLayout({
           <div className="flex h-13 shrink-0 items-center gap-3 px-4 md:hidden">
             <SidebarTrigger className="rounded-lg" />
             <div className="flex items-center gap-2">
-              <Mark size={16} className="shrink-0" />
+              <MarkLockup size={22} />
               <span className="text-[0.875rem] font-medium tracking-tight">
                 parchi
               </span>

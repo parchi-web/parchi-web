@@ -37,10 +37,10 @@ export function NavUser() {
           <DropdownMenuTrigger asChild>
             <S.SidebarMenuButton
               size="lg"
-              className="h-12 gap-2.5 rounded-xl bg-transparent px-2 hover:bg-ink/[0.055] data-open:bg-paper"
+              className="h-12 gap-2.5 rounded-md bg-transparent px-2 hover:bg-ink/[0.055] data-open:bg-paper"
             >
-              <Avatar className="size-7 rounded-lg">
-                <AvatarFallback className="rounded-lg bg-ink text-[0.6875rem] font-medium text-paper">
+              <Avatar className="size-7 rounded-sm">
+                <AvatarFallback className="rounded-sm bg-ink text-[0.6875rem] font-medium text-paper">
                   {user.initials}
                 </AvatarFallback>
               </Avatar>
@@ -69,11 +69,11 @@ export function NavUser() {
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={8}
-            className="min-w-60 rounded-xl p-1.5"
+            className="min-w-60 rounded-md p-1.5"
           >
             <DropdownMenuLabel className="flex items-center gap-2.5 px-2 py-2 font-normal">
-              <Avatar className="size-7 rounded-lg">
-                <AvatarFallback className="rounded-lg bg-ink text-[0.6875rem] font-medium text-paper">
+              <Avatar className="size-7 rounded-sm">
+                <AvatarFallback className="rounded-sm bg-ink text-[0.6875rem] font-medium text-paper">
                   {user.initials}
                 </AvatarFallback>
               </Avatar>
@@ -89,18 +89,18 @@ export function NavUser() {
 
             <DropdownMenuSeparator />
 
-            <DropdownMenuItem className="gap-2.5 rounded-lg px-2 py-2 text-[0.8125rem]">
+            <DropdownMenuItem className="gap-2.5 rounded-sm px-2 py-2 text-[0.8125rem]">
               <HugeiconsIcon icon={Settings01Icon} size={16} strokeWidth={1.5} />
               Settings
             </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2.5 rounded-lg px-2 py-2 text-[0.8125rem]">
+            <DropdownMenuItem className="gap-2.5 rounded-sm px-2 py-2 text-[0.8125rem]">
               <HugeiconsIcon icon={Download04Icon} size={16} strokeWidth={1.5} />
               Export everything
             </DropdownMenuItem>
 
             <DropdownMenuSeparator />
 
-            <DropdownMenuItem className="gap-2.5 rounded-lg px-2 py-2 text-[0.8125rem]">
+            <DropdownMenuItem className="gap-2.5 rounded-sm px-2 py-2 text-[0.8125rem]">
               <HugeiconsIcon icon={Logout01Icon} size={16} strokeWidth={1.5} />
               Sign out
             </DropdownMenuItem>

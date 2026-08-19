@@ -2,8 +2,7 @@
 
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 
-import { DockHeader, DockToggle, Workspace } from "@/components/workspace";
-import { SourcePanel } from "@/components/source-panel";
+import { Workspace } from "@/components/workspace";
 
 export function ListPage({
   title,
@@ -23,17 +22,9 @@ export function ListPage({
   emptyAction?: React.ReactNode;
 }) {
   return (
-    <Workspace
-      dock={
-        <>
-          <DockHeader title="Source" subtitle="Nothing cited yet" />
-          <SourcePanel />
-        </>
-      }
-    >
+    <Workspace>
       <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b px-4">
         <span className="text-[0.8125rem] text-muted-foreground">{title}</span>
-        <DockToggle />
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">

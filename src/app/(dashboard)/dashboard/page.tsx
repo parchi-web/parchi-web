@@ -10,7 +10,7 @@ import {
   ShieldKeyIcon,
 } from "@hugeicons/core-free-icons";
 
-import { Mark } from "@/components/icons";
+import { MarkLockup } from "@/components/icons";
 import { useSheet } from "@/components/sheets/use-sheet";
 import { DockHeader, DockToggle, Workspace } from "@/components/workspace";
 import { SourcePanel } from "@/components/source-panel";
@@ -43,15 +43,14 @@ export default function DashboardPage() {
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 overflow-y-auto px-6 py-10">
         <div className="flex flex-col items-center gap-4">
-          <Mark size={30} />
+          <MarkLockup size={34} />
           <div className="flex max-w-md flex-col items-center gap-2 text-center">
             <h1 className="text-[1.5rem] leading-tight font-medium tracking-tight text-balance">
               Ask the folder{" "}
               <span className="bg-marker px-1.5 pb-0.5 text-ink">anything</span>
             </h1>
-            <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
-              Every answer arrives with the patch of the page it was read from.
-              If the record does not contain it, Parchi says so.
+            <p className="text-[0.8125rem] text-muted-foreground">
+              Every answer comes with the page it was read from.
             </p>
           </div>
         </div>
@@ -100,9 +99,8 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <p className="max-w-md text-center text-[0.6875rem] leading-relaxed text-muted-foreground">
-          Parchi files and cites. It does not interpret results, and it will not
-          tell you what a value means for a person.
+        <p className="text-[0.6875rem] text-muted-foreground">
+          Parchi files and cites. It never interprets a result.
         </p>
       </div>
     </Workspace>
