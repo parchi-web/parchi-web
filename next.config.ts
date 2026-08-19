@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // The app never renders untrusted PDFs itself; originals are served through
-  // short-lived, single-object signed URLs minted after an authorisation
-  // check (audit S8). Keep this policy tight from the first commit.
+
   async headers() {
     return [
       {
