@@ -1,15 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  ArrowRight01Icon,
-  CloudUploadIcon,
-  Search01Icon,
-  ShieldKeyIcon,
-} from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 
 import { Mark } from "@/components/icons";
-import { HeroShader } from "@/components/landing/hero-shader";
+import { Bracket, Frame, Lattice, Marker, RuleY } from "@/components/landing/chrome";
+import { AnchorDiagram } from "@/components/landing/anchor-diagram";
+import { FolderTimeline } from "@/components/landing/folder-timeline";
 import { ProvenanceDemo } from "@/components/landing/provenance-demo";
 import { Reveal } from "@/components/reveal";
 
@@ -18,197 +15,252 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const stages = [
+const claims = [
   {
-    icon: CloudUploadIcon,
-    step: "01",
-    title: "Empty the folder into it",
-    body: "Hundreds of pages at once. Photographs, scans, native PDFs. The original is kept untouched, forever.",
+    title: "Nothing is stored as a guess.",
+    body: "A value is kept only when its characters are found in the ink the detector marked. Everything else is discarded rather than shown to you.",
   },
   {
-    icon: ShieldKeyIcon,
-    step: "02",
-    title: "Every value gets anchored",
-    body: "A detector marks where the ink is. A value is only kept when its characters match that patch of page.",
+    title: "The paper stays the authority.",
+    body: "Originals are never altered. Corrections append beside the first reading, so the record can always be audited backwards.",
   },
   {
-    icon: Search01Icon,
-    step: "03",
-    title: "Ask in plain words",
-    body: "Answers arrive with the page attached. When the record does not contain something, it says so.",
+    title: "Absence is an answer.",
+    body: "When the folder does not contain something, Parchi says so plainly instead of estimating a number it never read.",
   },
 ];
 
 const limits = [
   "diagnose anything",
-  "tell you what a result means",
+  "say what a result means for you",
   "warn about drug interactions",
-  "guess at handwriting",
+  "read handwriting without asking",
   "train models on your records",
 ];
 
 export default function LandingPage() {
   return (
-    <main className="min-h-dvh bg-ink text-paper">
-      <nav className="sticky top-0 z-30 border-b border-paper/10 bg-ink/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <Mark size={18} className="text-marker" />
-            <span className="text-[0.9375rem] font-bold tracking-tight lowercase">
-              parchi
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
+    <main className="min-h-dvh bg-paper text-ink">
+      <header className="sticky top-0 z-40 border-b border-ink/10 bg-paper/85 backdrop-blur-md">
+        <Frame>
+          <div className="flex h-16 items-center justify-between">
             <Link
-              href="/login"
-              className="rounded-md px-3.5 py-2 text-[0.8125rem] text-paper/70 transition-colors hover:bg-paper/[0.07] hover:text-paper"
+              href="/"
+              aria-label="Parchi, home"
+              className="flex items-center gap-2.5 rounded-sm transition-opacity hover:opacity-70"
             >
-              Sign in
+              <Mark size={17} />
+              <span className="text-[0.9375rem] font-bold tracking-tight lowercase">
+                parchi
+              </span>
+              <span className="hidden text-[0.6875rem] tracking-[0.14em] text-pencil sm:inline">
+                /par-chee/
+              </span>
             </Link>
-            <Link
-              href="/login?intent=start"
-              className="rounded-md bg-marker px-4 py-2 text-[0.8125rem] font-medium text-ink transition-opacity hover:opacity-90"
-            >
-              Open your record
-            </Link>
-          </div>
-        </div>
-      </nav>
-
-      <section className="relative overflow-hidden">
-        <HeroShader />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink/40 via-transparent to-ink" />
-
-        <div className="relative mx-auto max-w-6xl px-5 pt-24 pb-28 sm:pt-32">
-          <Reveal>
-            <p className="flex flex-wrap items-center gap-2 text-[0.6875rem] tracking-[0.16em] text-paper/45 uppercase">
-              A personal health record
-              <span className="text-paper/25">/par-chee/</span>
-            </p>
-            <h1 className="mt-5 max-w-3xl text-[clamp(2.5rem,6.5vw,4.25rem)] leading-[0.98] font-bold tracking-tight uppercase text-balance">
-              Every page you were handed,{" "}
-              <span className="text-marker">answerable</span>
-            </h1>
-          </Reveal>
-
-          <Reveal delay={0.08}>
-            <p className="mt-7 max-w-xl text-[1.0625rem] leading-relaxed text-paper/60">
-              Parchi files a decade of hospital paper, then answers questions about
-              it with the exact patch of the page it read from.
-            </p>
-          </Reveal>
-
-          <Reveal delay={0.14}>
-            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[0.8125rem] text-paper/45">
-              {[
-                "originals kept, never altered",
-                "deleting destroys the key",
-                "export everything, any time",
-              ].map((t) => (
-                <li key={t} className="flex items-center gap-2">
-                  <span className="size-1 rounded-full bg-marker" />
-                  {t}
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <Link
+                href="/login"
+                className="rounded-sm px-3.5 py-2 text-[0.8125rem] text-graphite transition-colors hover:text-ink"
+              >
+                Sign in
+              </Link>
               <Link
                 href="/login?intent=start"
-                className="inline-flex items-center gap-2 rounded-md bg-marker px-5 py-3 text-[0.9375rem] font-medium text-ink transition-opacity hover:opacity-90"
+                className="rounded-sm bg-ink px-4 py-2 text-[0.8125rem] text-paper transition-opacity hover:opacity-90"
               >
                 Open your record
-                <HugeiconsIcon icon={ArrowRight01Icon} size={17} strokeWidth={2} />
               </Link>
-              <a
-                href="#provenance"
-                className="rounded-md border border-paper/20 px-5 py-3 text-[0.9375rem] text-paper/80 transition-colors hover:bg-paper/[0.06] hover:text-paper"
-              >
-                See how a value is proved
-              </a>
+            </div>
+          </div>
+        </Frame>
+      </header>
+
+      <Frame className="border-b border-ink/10">
+        <div className="py-20 sm:py-28">
+          <Reveal>
+            <Bracket className="text-pencil">
+              A personal health record
+              <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={2} />
+            </Bracket>
+            <h1 className="mt-7 max-w-4xl text-[clamp(2.5rem,6.4vw,4.5rem)] leading-[0.96] font-bold tracking-[-0.03em] text-balance">
+              Ten years of hospital paper,
+              <br />
+              answerable to the page.
+            </h1>
+          </Reveal>
+        </div>
+
+        <RuleY />
+
+        <div className="grid gap-10 py-12 lg:grid-cols-[1.1fr_1fr]">
+          <Reveal delay={0.06}>
+            <p className="max-w-lg text-[1.0625rem] leading-relaxed text-graphite">
+              Parchi files the folder you are already carrying, then answers
+              questions about it with the exact patch of the page it read from,
+              so a caregiver never has to take a number on trust.
+            </p>
+          </Reveal>
+
+          <Reveal delay={0.12}>
+            <div className="flex flex-col gap-4 lg:border-l lg:border-ink/10 lg:pl-10">
+              <Bracket className="text-pencil">
+                <Marker className="mr-1" />
+                Start with one report
+              </Bracket>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href="/login?intent=start"
+                  className="inline-flex items-center gap-2 rounded-sm bg-ink px-5 py-3 text-[0.9375rem] text-paper transition-opacity hover:opacity-90"
+                >
+                  Open your record
+                  <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} />
+                </Link>
+                <a
+                  href="#proof"
+                  className="rounded-sm border border-ink/15 px-5 py-3 text-[0.9375rem] transition-colors hover:bg-ink/[0.04]"
+                >
+                  See a value proved
+                </a>
+              </div>
+              <p className="text-[0.75rem] leading-relaxed text-pencil">
+                Paid by you, never by an insurer. Export everything, any time.
+              </p>
             </div>
           </Reveal>
         </div>
-      </section>
+      </Frame>
 
-      <section id="provenance" className="border-t border-paper/10">
-        <div className="mx-auto max-w-6xl px-5 py-20">
+      <Frame className="border-b border-ink/10">
+        <div className="grid gap-14 py-20 lg:grid-cols-[1fr_1.05fr] lg:gap-20">
           <Reveal>
-            <div className="flex flex-col gap-3">
-              <p className="text-[0.6875rem] tracking-[0.16em] text-paper/45 uppercase">
-                Provenance
-              </p>
-              <h2 className="max-w-xl text-[clamp(1.625rem,3.2vw,2.25rem)] leading-tight font-bold tracking-tight uppercase text-balance">
-                A number you can click back to the paper
-              </h2>
-              <p className="max-w-xl text-[0.9375rem] leading-relaxed text-paper/55">
-                Ask one of these against a real report. Anything that cannot be
-                traced to a region of a page is thrown away rather than shown.
+            <FolderTimeline />
+          </Reveal>
+          <Reveal delay={0.08}>
+            <div className="flex h-full flex-col justify-center gap-8 lg:border-l lg:border-ink/10 lg:pl-16">
+              <div className="flex flex-col gap-3">
+                <Bracket className="text-pencil">What it costs today</Bracket>
+                <p className="text-[1.0625rem] leading-relaxed text-graphite">
+                  A caregiver photographs that pile at a hospital counter, on a
+                  phone, minutes before a consultation, and still cannot answer
+                  the one question the doctor asks.
+                </p>
+              </div>
+              <ul className="flex flex-col divide-y divide-ink/10 border-y border-ink/10">
+                {[
+                  ["Reports in the folder", "26"],
+                  ["Labs they came from", "4"],
+                  ["Years covered", "7"],
+                  ["Time to find one value", "unknown"],
+                ].map(([k, v]) => (
+                  <li
+                    key={k}
+                    className="flex items-baseline justify-between gap-4 py-3.5"
+                  >
+                    <span className="text-[0.8125rem] text-graphite">{k}</span>
+                    <span className="text-[1rem] font-semibold tabular-nums">
+                      {v}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[0.75rem] leading-relaxed text-pencil">
+                Most families are keeping several hundred of these.
               </p>
             </div>
           </Reveal>
+        </div>
+      </Frame>
 
+      <section id="proof" className="relative border-b border-ink/10 bg-drape/40">
+        <div aria-hidden className="stripe-field absolute inset-0 opacity-70" />
+        <div className="relative mx-auto w-full max-w-6xl px-6 py-20">
+          <Reveal>
+            <div className="flex flex-col items-center gap-3 text-center">
+              <Bracket className="text-graphite">The proof</Bracket>
+              <h2 className="max-w-2xl text-[clamp(1.75rem,3.4vw,2.5rem)] leading-[1.05] font-bold tracking-[-0.02em] text-balance">
+                Ask it something. Watch the row it read light up.
+              </h2>
+            </div>
+          </Reveal>
           <Reveal delay={0.1}>
-            <div className="mt-10">
+            <div className="mt-12">
               <ProvenanceDemo />
             </div>
           </Reveal>
         </div>
       </section>
 
-      <section className="border-t border-paper/10">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <div className="grid gap-px overflow-hidden rounded-lg border border-paper/10 bg-paper/10 md:grid-cols-3">
-            {stages.map(({ icon, step, title, body }, i) => (
-              <Reveal key={step} delay={i * 0.06}>
-                <div className="flex h-full flex-col gap-4 bg-ink p-6">
-                  <div className="flex items-center justify-between">
-                    <HugeiconsIcon
-                      icon={icon}
-                      size={20}
-                      strokeWidth={1.5}
-                      className="text-marker"
-                    />
-                    <span className="text-[0.6875rem] tracking-[0.14em] text-paper/30">
-                      {step}
-                    </span>
-                  </div>
-                  <h3 className="text-[1.0625rem] font-semibold tracking-tight">
-                    {title}
-                  </h3>
-                  <p className="text-[0.8125rem] leading-relaxed text-paper/50">
-                    {body}
-                  </p>
-                </div>
-              </Reveal>
-            ))}
+      <section className="relative border-b border-ink/10 bg-ink text-paper">
+        <Lattice />
+        <div className="relative mx-auto w-full max-w-6xl px-6 py-24">
+          <Reveal>
+            <div className="flex flex-col items-center gap-5 text-center">
+              <Bracket className="text-paper/40">A record, not an opinion</Bracket>
+              <h2 className="max-w-3xl text-[clamp(1.875rem,4vw,3rem)] leading-[1.03] font-bold tracking-[-0.025em] text-balance">
+                Most health apps guess.
+                <br />
+                This one can show its working.
+              </h2>
+              <p className="max-w-xl text-[0.9375rem] leading-relaxed text-paper/55">
+                A wrong number carried confidently is worse than the paper folder,
+                because the folder never lies. So every value Parchi keeps has to
+                point back at ink on a page.
+              </p>
+            </div>
+          </Reveal>
+
+          <div className="mt-20 grid gap-12 lg:grid-cols-2 lg:items-center">
+            <Reveal delay={0.06}>
+              <div className="flex flex-col gap-8">
+                <h3 className="max-w-sm text-[clamp(1.5rem,2.6vw,2rem)] leading-[1.1] font-bold tracking-[-0.02em] text-balance">
+                  Read from the page, never around it.
+                </h3>
+                <ul className="flex flex-col gap-6">
+                  {claims.map((c) => (
+                    <li key={c.title} className="flex gap-3">
+                      <Marker className="mt-2 shrink-0" />
+                      <div className="flex flex-col gap-1.5">
+                        <p className="text-[0.9375rem] font-semibold">{c.title}</p>
+                        <p className="max-w-md text-[0.8125rem] leading-relaxed text-paper/50">
+                          {c.body}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Reveal>
+
+            <Reveal delay={0.12}>
+              <div className="flex flex-col gap-4">
+                <Bracket className="text-paper/35">How a value survives</Bracket>
+                <AnchorDiagram />
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
 
-      <section className="border-t border-paper/10">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 lg:grid-cols-[1fr_1.1fr]">
+      <Frame className="border-b border-ink/10">
+        <div className="grid gap-10 py-20 lg:grid-cols-[1fr_1.1fr]">
           <Reveal>
-            <p className="text-[0.6875rem] tracking-[0.16em] text-paper/45 uppercase">
-              Not a device
-            </p>
-            <h2 className="mt-4 text-[clamp(1.5rem,3vw,2rem)] leading-tight font-bold tracking-tight uppercase text-balance">
-              It files and cites.
-              <br />
-              It never interprets.
+            <Bracket className="text-pencil">Permanent limits</Bracket>
+            <h2 className="mt-5 max-w-sm text-[clamp(1.625rem,3vw,2.25rem)] leading-[1.06] font-bold tracking-[-0.02em] text-balance">
+              It files and cites. It never interprets.
             </h2>
-            <p className="mt-4 max-w-sm text-[0.875rem] leading-relaxed text-paper/50">
+            <p className="mt-5 max-w-sm text-[0.875rem] leading-relaxed text-graphite">
               Explaining what a test measures is fine. Saying what a result means
-              for a person is not, and never will be.
+              for a person is a clinical judgement, and it is not ours to make at
+              any version.
             </p>
           </Reveal>
 
           <Reveal delay={0.08}>
-            <ul className="divide-y divide-paper/10 overflow-hidden rounded-lg border border-paper/10">
+            <ul className="divide-y divide-ink/10 border-y border-ink/10">
               {limits.map((l) => (
                 <li
                   key={l}
-                  className="flex items-center gap-3 px-5 py-3.5 text-[0.875rem] text-paper/60"
+                  className="flex items-center gap-3 py-4 text-[0.875rem] text-graphite"
                 >
                   <span className="size-1 shrink-0 rounded-full bg-flag" />
                   Parchi will not {l}.
@@ -217,34 +269,37 @@ export default function LandingPage() {
             </ul>
           </Reveal>
         </div>
-      </section>
+      </Frame>
 
-      <section className="border-t border-paper/10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-5 py-24 text-center">
+      <Frame>
+        <div className="flex flex-col items-center gap-6 py-24 text-center">
           <Reveal>
-            <h2 className="max-w-xl text-[clamp(1.75rem,3.6vw,2.5rem)] leading-tight font-bold tracking-tight uppercase text-balance">
-              Start with one report
+            <Bracket className="text-pencil">One page is enough</Bracket>
+            <h2 className="mx-auto mt-5 max-w-2xl text-[clamp(1.875rem,4vw,3rem)] leading-[1.03] font-bold tracking-[-0.025em] text-balance">
+              Start with the report on top of the pile.
             </h2>
-            <p className="mx-auto mt-4 max-w-md text-[0.9375rem] leading-relaxed text-paper/55">
-              You do not have to upload ten years of paper today. One page is
-              enough to see whether this is worth your trust.
+            <p className="mx-auto mt-5 max-w-md text-[0.9375rem] leading-relaxed text-graphite">
+              You do not have to hand over ten years today to find out whether
+              this is worth your trust.
             </p>
             <Link
               href="/login?intent=start"
-              className="mt-8 inline-flex items-center gap-2 rounded-md bg-marker px-5 py-3 text-[0.9375rem] font-medium text-ink transition-opacity hover:opacity-90"
+              className="mt-9 inline-flex items-center gap-2 rounded-sm bg-ink px-5 py-3 text-[0.9375rem] text-paper transition-opacity hover:opacity-90"
             >
               Open your record
-              <HugeiconsIcon icon={ArrowRight01Icon} size={17} strokeWidth={2} />
+              <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} />
             </Link>
           </Reveal>
         </div>
-      </section>
+      </Frame>
 
-      <footer className="border-t border-paper/10">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-[0.75rem] text-paper/35">
-          <span>© 2026 Parchi. Being built in India.</span>
-          <span>A filing tool, not a diagnostic device.</span>
-        </div>
+      <footer className="border-t border-ink/10">
+        <Frame>
+          <div className="flex flex-wrap items-center justify-between gap-4 py-8 text-[0.75rem] text-pencil">
+            <span>© 2026 Parchi. Being built in India.</span>
+            <span>A filing tool, not a diagnostic device.</span>
+          </div>
+        </Frame>
       </footer>
     </main>
   );

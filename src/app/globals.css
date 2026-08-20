@@ -137,6 +137,8 @@
   --sidebar-ring: rgba(22, 19, 31, 0.2);
 
   --dot: rgba(22, 19, 31, 0.07);
+  --rule-line: rgba(22, 19, 31, 0.1);
+  --lattice-gap: 120px;
 }
 
 @layer base {
@@ -163,4 +165,37 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-\[ticker_38s_linear_infinite\] { animation: none; }
+}
+
+@utility lattice {
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      var(--rule-line) 0 1px,
+      transparent 1px var(--lattice-gap)
+    );
+}
+
+@utility rule-dashed {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--rule-line) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+@utility rule-dashed-y {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--rule-line) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+@utility stripe-field {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--rule-line) 0 1px,
+    transparent 1px 9px
+  );
 }
