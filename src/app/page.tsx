@@ -1,12 +1,14 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 
-import { Mark } from "@/components/icons";
 import { Bracket, Frame, Lattice, Marker, RuleY } from "@/components/landing/chrome";
-import { AnchorDiagram } from "@/components/landing/anchor-diagram";
+import { BrandLink } from "@/components/landing/brand-link";
+import { FolderStack } from "@/components/landing/folder-stack";
 import { FolderTimeline } from "@/components/landing/folder-timeline";
+import { QuestionTicker } from "@/components/landing/question-ticker";
+import { AnchorDiagram } from "@/components/landing/anchor-diagram";
 import { ProvenanceDemo } from "@/components/landing/provenance-demo";
 import { Reveal } from "@/components/reveal";
 
@@ -15,18 +17,24 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const trust = [
+  "deleting will destroy the key",
+  "paid by you, never by an insurer",
+  "export everything, any time",
+];
+
 const claims = [
   {
     title: "Nothing is stored as a guess.",
-    body: "A value is kept only when its characters are found in the ink the detector marked. Everything else is discarded rather than shown to you.",
+    body: "A value survives only when its characters are found in ink the detector already marked. Everything else is discarded rather than shown to you.",
   },
   {
     title: "The paper stays the authority.",
-    body: "Originals are never altered. Corrections append beside the first reading, so the record can always be audited backwards.",
+    body: "Originals are never altered. A correction sits beside the first reading instead of replacing it, so the record can be audited backwards.",
   },
   {
     title: "Absence is an answer.",
-    body: "When the folder does not contain something, Parchi says so plainly instead of estimating a number it never read.",
+    body: "When the folder does not contain something, Parchi says so plainly rather than estimating a number it never read.",
   },
 ];
 
@@ -40,23 +48,11 @@ const limits = [
 
 export default function LandingPage() {
   return (
-    <main className="min-h-dvh bg-paper text-ink">
+    <main id="top" className="min-h-dvh bg-paper text-ink">
       <header className="sticky top-0 z-40 border-b border-ink/10 bg-paper/85 backdrop-blur-md">
         <Frame>
           <div className="flex h-16 items-center justify-between">
-            <Link
-              href="/"
-              aria-label="Parchi, home"
-              className="flex items-center gap-2.5 rounded-sm transition-opacity hover:opacity-70"
-            >
-              <Mark size={17} />
-              <span className="text-[0.9375rem] font-bold tracking-tight lowercase">
-                parchi
-              </span>
-              <span className="hidden text-[0.6875rem] tracking-[0.14em] text-pencil sm:inline">
-                /par-chee/
-              </span>
-            </Link>
+            <BrandLink />
             <div className="flex items-center gap-1.5">
               <Link
                 href="/login"
@@ -76,38 +72,30 @@ export default function LandingPage() {
       </header>
 
       <Frame className="border-b border-ink/10">
-        <div className="py-20 sm:py-28">
-          <Reveal>
-            <Bracket className="text-pencil">
-              A personal health record
-              <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={2} />
-            </Bracket>
-            <h1 className="mt-7 max-w-4xl text-[clamp(2.5rem,6.4vw,4.5rem)] leading-[0.96] font-bold tracking-[-0.03em] text-balance">
-              Ten years of hospital paper,
-              <br />
-              answerable to the page.
-            </h1>
-          </Reveal>
-        </div>
-
-        <RuleY />
-
-        <div className="grid gap-10 py-12 lg:grid-cols-[1.1fr_1fr]">
-          <Reveal delay={0.06}>
-            <p className="max-w-lg text-[1.0625rem] leading-relaxed text-graphite">
-              Parchi files the folder you are already carrying, then answers
-              questions about it with the exact patch of the page it read from,
-              so a caregiver never has to take a number on trust.
-            </p>
-          </Reveal>
-
-          <Reveal delay={0.12}>
-            <div className="flex flex-col gap-4 lg:border-l lg:border-ink/10 lg:pl-10">
+        <div className="grid gap-16 py-16 sm:py-20 lg:grid-cols-[1.15fr_1fr] lg:gap-24">
+          <div className="flex flex-col justify-center">
+            <Reveal>
               <Bracket className="text-pencil">
-                <Marker className="mr-1" />
-                Start with one report
+                A personal health record
+                <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={2} />
               </Bracket>
-              <div className="flex flex-wrap items-center gap-3">
+              <h1 className="mt-6 text-[clamp(2.5rem,5.6vw,4rem)] leading-[0.97] font-bold tracking-[-0.03em] text-balance">
+                Ten years of hospital paper,
+                <br />
+                answerable to the page.
+              </h1>
+            </Reveal>
+
+            <Reveal delay={0.06}>
+              <p className="mt-7 max-w-lg text-[1.0625rem] leading-relaxed text-graphite">
+                Photograph the folder you are already carrying. Parchi files every
+                report, prescription and bill, then answers questions with the
+                exact patch of the page it read from.
+              </p>
+            </Reveal>
+
+            <Reveal delay={0.12}>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link
                   href="/login?intent=start"
                   className="inline-flex items-center gap-2 rounded-sm bg-ink px-5 py-3 text-[0.9375rem] text-paper transition-opacity hover:opacity-90"
@@ -122,13 +110,51 @@ export default function LandingPage() {
                   See a value proved
                 </a>
               </div>
-              <p className="text-[0.75rem] leading-relaxed text-pencil">
-                Paid by you, never by an insurer. Export everything, any time.
-              </p>
+
+              <ul className="mt-7 flex flex-col gap-2">
+                {trust.map((t) => (
+                  <li
+                    key={t}
+                    className="flex items-center gap-2 text-[0.8125rem] text-graphite"
+                  >
+                    <HugeiconsIcon
+                      icon={Tick02Icon}
+                      size={14}
+                      strokeWidth={2.4}
+                      className="text-ink"
+                    />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          </div>
+
+          <Reveal delay={0.1}>
+            <div className="flex h-full items-center">
+              <div className="w-full max-w-sm lg:ml-auto">
+                <Bracket className="mb-6 block text-pencil">
+                  <Marker className="mr-1" />
+                  One folder, seven years
+                </Bracket>
+                <FolderStack />
+              </div>
             </div>
           </Reveal>
         </div>
+
+        <RuleY />
+
+        <div className="py-8">
+          <p className="max-w-2xl text-[0.875rem] leading-relaxed text-graphite">
+            <b className="font-semibold">parchi</b>{" "}
+            <i className="text-pencil">noun</i> the slip you carry home from every
+            hospital visit. Most families are keeping several hundred.
+          </p>
+        </div>
       </Frame>
+
+      <QuestionTicker />
 
       <Frame className="border-b border-ink/10">
         <div className="grid gap-14 py-20 lg:grid-cols-[1fr_1.05fr] lg:gap-20">
@@ -157,15 +183,10 @@ export default function LandingPage() {
                     className="flex items-baseline justify-between gap-4 py-3.5"
                   >
                     <span className="text-[0.8125rem] text-graphite">{k}</span>
-                    <span className="text-[1rem] font-semibold tabular-nums">
-                      {v}
-                    </span>
+                    <span className="text-[1rem] font-semibold tabular-nums">{v}</span>
                   </li>
                 ))}
               </ul>
-              <p className="text-[0.75rem] leading-relaxed text-pencil">
-                Most families are keeping several hundred of these.
-              </p>
             </div>
           </Reveal>
         </div>
