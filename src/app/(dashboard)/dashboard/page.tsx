@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   File01Icon,
@@ -31,14 +30,11 @@ const tiles = [
 
 export default async function OverviewPage() {
   const trpc = await api();
-  const [profile, counts, documents, subjects] = await Promise.all([
+  const [profile, counts, documents] = await Promise.all([
     trpc.profile.me(),
     trpc.documents.counts(),
     trpc.documents.list(),
-    trpc.subjects.list(),
   ]);
-
-  if (subjects.length === 0) redirect("/onboarding");
 
   const name = profile?.display_name ?? "there";
 

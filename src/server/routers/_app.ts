@@ -22,12 +22,22 @@ export const appRouter = router({
     me: protectedProcedure.query(async ({ ctx }) => {
       const { data, error } = await ctx.supabase
         .from("profiles")
-        .select("id, email, display_name, avatar_seed, created_at")
+        .select("id, email, display_name, avatar_seed, onboarded_at, created_at")
         .eq("id", ctx.user.id)
         .maybeSingle();
       if (error) fail(error.message);
       return data;
     }),
+
+    completeOnboarding: protectedProcedure
+      .input(z.object({ displayName: z.string().trim().min(1).max(80) }))
+      .mutation(async ({ ctx, input }) => {
+        const { error } = await ctx.supabase.rpc("complete_onboarding", {
+          p_display_name: input.displayName,
+        });
+        if (error) fail(error.message);
+        return { ok: true };
+      }),
 
     setDisplayName: protectedProcedure
       .input(z.object({ displayName: z.string().trim().min(1).max(80) }))

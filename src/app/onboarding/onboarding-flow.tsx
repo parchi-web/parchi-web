@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { parseAsInteger, useQueryState } from "nuqs";
@@ -48,37 +48,60 @@ const PROMISES = [
   },
 ];
 
-export function OnboardingFlow({ email }: { email: string }) {
+export function OnboardingFlow({
+  email,
+  displayName,
+  startStep,
+  subjectCount,
+}: {
+  email: string;
+  displayName: string;
+  startStep: number;
+  subjectCount: number;
+}) {
   const router = useRouter();
   const trpc = useTRPC();
 
-  const [step, setStep] = useQueryState("step", parseAsInteger.withDefault(1));
-  const [name, setName] = useState("");
-  const [touchedSubject, setTouchedSubject] = useState(false);
-  const [subjectName, setSubjectName] = useState("");
+  const [step, setStep] = useQueryState(
+    "step",
+    parseAsInteger.withDefault(startStep),
+  );
+  const [name, setName] = useState(displayName);
+  const [touchedSubject, setTouchedSubject] = useState(Boolean(displayName));
+  const [subjectName, setSubjectName] = useState(displayName);
   const [relationship, setRelationship] =
     useState<(typeof RELATIONSHIPS)[number]["value"]>("self");
 
-  const setDisplayName = useMutation(trpc.profile.setDisplayName.mutationOptions());
+  const completeOnboarding = useMutation(
+    trpc.profile.completeOnboarding.mutationOptions(),
+  );
   const createSubject = useMutation(trpc.subjects.create.mutationOptions());
 
-  const busy = setDisplayName.isPending || createSubject.isPending;
+  const busy = completeOnboarding.isPending || createSubject.isPending;
 
   async function finish() {
     try {
-      if (name.trim()) {
-        await setDisplayName.mutateAsync({ displayName: name.trim() });
-      }
-      const who = subjectName.trim();
-      if (who) {
+      if (subjectCount === 0) {
+        const who = subjectName.trim();
+        if (!who) {
+          toast.error("Add the name printed on their reports");
+          void setStep(2);
+          return;
+        }
         await createSubject.mutateAsync({ fullName: who, relationship });
       }
+      await completeOnboarding.mutateAsync({ displayName: name.trim() });
       router.replace("/dashboard");
       router.refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not finish setup");
     }
   }
+
+  useEffect(() => {
+    if (step < startStep) void setStep(startStep);
+    if (step > 3) void setStep(3);
+  }, [step, startStep, setStep]);
 
   const canContinue =
     step === 1
