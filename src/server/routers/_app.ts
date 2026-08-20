@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "@/server/trpc";
+import { decryptName, encryptName, nameHash } from "@/server/crypto";
 
 const RELATIONSHIPS = [
   "self",
@@ -44,10 +45,28 @@ export const appRouter = router({
     list: protectedProcedure.query(async ({ ctx }) => {
       const { data, error } = await ctx.supabase
         .from("subject_access")
-        .select("relationship, role, subject:subjects(id, full_name, date_of_birth)")
+        .select("relationship, role, subject:subjects(id, name_enc, date_of_birth)")
         .is("revoked_at", null);
       if (error) fail(error.message);
-      return data ?? [];
+
+      return (data ?? []).map((row) => {
+        const subject = row.subject as unknown as {
+          id: string;
+          name_enc: string | null;
+          date_of_birth: string | null;
+        } | null;
+        return {
+          relationship: row.relationship,
+          role: row.role,
+          subject: subject
+            ? {
+                id: subject.id,
+                fullName: subject.name_enc ? decryptName(subject.name_enc) : "",
+                dateOfBirth: subject.date_of_birth,
+              }
+            : null,
+        };
+      });
     }),
 
     create: protectedProcedure
@@ -65,7 +84,8 @@ export const appRouter = router({
         const { data, error } = await ctx.supabase.rpc(
           "create_subject_with_access",
           {
-            p_full_name: input.fullName,
+            p_name_hash: nameHash(input.fullName),
+            p_name_enc: encryptName(input.fullName.trim()),
             p_relationship: input.relationship,
             p_date_of_birth: input.dateOfBirth ?? null,
           },

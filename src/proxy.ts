@@ -12,7 +12,6 @@ const PROTECTED = [
   "/onboarding",
   "/after-login",
 ];
-
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
