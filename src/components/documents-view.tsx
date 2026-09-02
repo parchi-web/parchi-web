@@ -61,7 +61,7 @@ export function DocumentsView() {
   const budget = useQuery(trpc.documents.budget.queryOptions());
   const discard = useMutation(trpc.documents.discard.mutationOptions());
 
-  async function remove(id: string) {
+  async function remove(id: string, pages: number | null) {
     try {
       await discard.mutateAsync({ documentId: id });
       await Promise.all([
@@ -69,7 +69,11 @@ export function DocumentsView() {
         queryClient.invalidateQueries({ queryKey: trpc.documents.counts.queryKey() }),
         queryClient.invalidateQueries({ queryKey: trpc.documents.budget.queryKey() }),
       ]);
-      toast.success("Removed, and the pages went back to your month");
+      toast.success(
+        pages
+          ? `Deleted. ${pages} ${pages === 1 ? "page is" : "pages are"} back in this month's ${budget.data?.perMonth ?? 200}.`
+          : "Deleted.",
+      );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not remove that");
     }
@@ -161,7 +165,7 @@ export function DocumentsView() {
                     type="button"
                     aria-label="Remove document"
                     disabled={discard.isPending}
-                    onClick={() => void remove(d.id)}
+                    onClick={() => void remove(d.id, d.page_count)}
                     className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
                   >
                     <HugeiconsIcon icon={Delete02Icon} size={15} strokeWidth={1.6} />
