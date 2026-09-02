@@ -55,3 +55,6 @@ supabase/.temp/
 .branches/
 
 .vercel
+
+# local screenshots
+/v*.png

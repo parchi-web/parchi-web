@@ -3,12 +3,12 @@ import type { Metadata } from "next";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 
-import { Bracket, Frame, Lattice, Marker, RuleY } from "@/components/landing/chrome";
+import { Bracket, Frame, Lattice, Marker } from "@/components/landing/chrome";
 import { BrandLink } from "@/components/landing/brand-link";
-import { FolderStack } from "@/components/landing/folder-stack";
+import { Hero } from "@/components/landing/hero";
 import { FolderTimeline } from "@/components/landing/folder-timeline";
 import { QuestionTicker } from "@/components/landing/question-ticker";
-import { AnchorDiagram } from "@/components/landing/anchor-diagram";
+import { CapabilityGrid } from "@/components/landing/capability-grid";
 import { ProvenanceDemo } from "@/components/landing/provenance-demo";
 import { Reveal } from "@/components/reveal";
 
@@ -71,81 +71,10 @@ export default function LandingPage() {
         </Frame>
       </header>
 
+      <Hero />
+
       <Frame className="border-b border-ink/10">
-        <div className="grid gap-16 py-16 sm:py-20 lg:grid-cols-[1.15fr_1fr] lg:gap-24">
-          <div className="flex flex-col justify-center">
-            <Reveal>
-              <Bracket className="text-pencil">
-                A personal health record
-                <HugeiconsIcon icon={ArrowRight01Icon} size={12} strokeWidth={2} />
-              </Bracket>
-              <h1 className="mt-6 text-[clamp(2.5rem,5.6vw,4rem)] leading-[0.97] font-bold tracking-[-0.03em] text-balance">
-                Ten years of hospital paper,
-                <br />
-                answerable to the page.
-              </h1>
-            </Reveal>
-
-            <Reveal delay={0.06}>
-              <p className="mt-7 max-w-lg text-[1.0625rem] leading-relaxed text-graphite">
-                Photograph the folder you are already carrying. Parchi files every
-                report, prescription and bill, then answers questions with the
-                exact patch of the page it read from.
-              </p>
-            </Reveal>
-
-            <Reveal delay={0.12}>
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link
-                  href="/login?intent=start"
-                  className="inline-flex items-center gap-2 rounded-sm bg-ink px-5 py-3 text-[0.9375rem] text-paper transition-opacity hover:opacity-90"
-                >
-                  Open your record
-                  <HugeiconsIcon icon={ArrowRight01Icon} size={16} strokeWidth={2} />
-                </Link>
-                <a
-                  href="#proof"
-                  className="rounded-sm border border-ink/15 px-5 py-3 text-[0.9375rem] transition-colors hover:bg-ink/[0.04]"
-                >
-                  See a value proved
-                </a>
-              </div>
-
-              <ul className="mt-7 flex flex-col gap-2">
-                {trust.map((t) => (
-                  <li
-                    key={t}
-                    className="flex items-center gap-2 text-[0.8125rem] text-graphite"
-                  >
-                    <HugeiconsIcon
-                      icon={Tick02Icon}
-                      size={14}
-                      strokeWidth={2.4}
-                      className="text-ink"
-                    />
-                    {t}
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
-          </div>
-
-          <Reveal delay={0.1}>
-            <div className="flex h-full items-center">
-              <div className="w-full max-w-sm lg:ml-auto">
-                <Bracket className="mb-6 block text-pencil">
-                  <Marker className="mr-1" />
-                  One folder, seven years
-                </Bracket>
-                <FolderStack />
-              </div>
-            </div>
-          </Reveal>
-        </div>
-
-        <RuleY />
-
-        <div className="py-8">
+        <div className="py-10">
           <p className="max-w-2xl text-[0.875rem] leading-relaxed text-graphite">
             <b className="font-semibold">parchi</b>{" "}
             <i className="text-pencil">noun</i> the slip you carry home from every
@@ -211,54 +140,22 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="relative border-b border-ink/10 bg-ink text-paper">
-        <Lattice />
-        <div className="relative mx-auto w-full max-w-6xl px-6 py-24">
+      <section className="bg-drape/45 px-3 py-16 sm:py-20">
+        <div className="mx-auto w-full max-w-6xl">
           <Reveal>
-            <div className="flex flex-col items-center gap-5 text-center">
-              <Bracket className="text-paper/40">A record, not an opinion</Bracket>
-              <h2 className="max-w-3xl text-[clamp(1.875rem,4vw,3rem)] leading-[1.03] font-bold tracking-[-0.025em] text-balance">
-                Most health apps guess.
-                <br />
-                This one can show its working.
+            <div className="mb-10 flex flex-col gap-3 px-3 text-center sm:px-0">
+              <h2 className="mx-auto max-w-2xl text-[clamp(1.75rem,3.6vw,2.5rem)] leading-[1.06] font-bold tracking-[-0.025em] text-balance">
+                a record that can show its working
               </h2>
-              <p className="max-w-xl text-[0.9375rem] leading-relaxed text-paper/55">
+              <p className="mx-auto max-w-lg text-[0.9375rem] leading-relaxed text-graphite">
                 A wrong number carried confidently is worse than the paper folder,
-                because the folder never lies. So every value Parchi keeps has to
-                point back at ink on a page.
+                because the folder never lies.
               </p>
             </div>
           </Reveal>
-
-          <div className="mt-20 grid gap-12 lg:grid-cols-2 lg:items-center">
-            <Reveal delay={0.06}>
-              <div className="flex flex-col gap-8">
-                <h3 className="max-w-sm text-[clamp(1.5rem,2.6vw,2rem)] leading-[1.1] font-bold tracking-[-0.02em] text-balance">
-                  Read from the page, never around it.
-                </h3>
-                <ul className="flex flex-col gap-6">
-                  {claims.map((c) => (
-                    <li key={c.title} className="flex gap-3">
-                      <Marker className="mt-2 shrink-0" />
-                      <div className="flex flex-col gap-1.5">
-                        <p className="text-[0.9375rem] font-semibold">{c.title}</p>
-                        <p className="max-w-md text-[0.8125rem] leading-relaxed text-paper/50">
-                          {c.body}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Reveal>
-
-            <Reveal delay={0.12}>
-              <div className="flex flex-col gap-4">
-                <Bracket className="text-paper/35">How a value survives</Bracket>
-                <AnchorDiagram />
-              </div>
-            </Reveal>
-          </div>
+          <Reveal delay={0.08}>
+            <CapabilityGrid />
+          </Reveal>
         </div>
       </section>
 

@@ -199,3 +199,10 @@
     transparent 1px 9px
   );
 }
+
+@utility sticker {
+  color: var(--ink);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 5px var(--paper);
+  filter: drop-shadow(0 2px 3px rgba(22, 19, 31, 0.18));
+}
