@@ -58,3 +58,6 @@ supabase/.temp/
 
 # local screenshots
 /v*.png
+
+# playwright mcp output
+.playwright-mcp/

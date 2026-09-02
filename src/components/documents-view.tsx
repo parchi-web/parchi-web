@@ -1,0 +1,184 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { File01Icon, Delete02Icon, Alert02Icon } from "@hugeicons/core-free-icons";
+import { toast } from "sonner";
+
+import { useTRPC } from "@/lib/trpc/client";
+import { formatBytes } from "@/lib/upload";
+import { Workspace } from "@/components/workspace";
+import { UploadButton } from "@/components/upload-button";
+import { cn } from "@/lib/utils";
+
+type Status =
+  | "received"
+  | "scanning"
+  | "classified"
+  | "extracting"
+  | "needs_review"
+  | "filed"
+  | "failed";
+
+const STATUS_LABEL: Record<Status, string> = {
+  received: "Received",
+  scanning: "Queued to read",
+  classified: "Classified",
+  extracting: "Reading",
+  needs_review: "Needs a look",
+  filed: "Filed",
+  failed: "Not filed",
+};
+
+const CLASS_LABEL: Record<string, string> = {
+  native_text: "Digital PDF",
+  scan: "Scan",
+  photo: "Photo",
+};
+
+function StatusPill({ status }: { status: Status }) {
+  return (
+    <span
+      className={cn(
+        "rounded-[2px] px-1.5 py-0.5 text-[0.5625rem] tracking-[0.1em] uppercase",
+        status === "failed"
+          ? "bg-destructive/10 text-destructive"
+          : status === "filed"
+            ? "bg-marker/40 text-foreground"
+            : "bg-secondary text-muted-foreground",
+      )}
+    >
+      {STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+export function DocumentsView() {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+
+  const documents = useQuery(trpc.documents.list.queryOptions());
+  const budget = useQuery(trpc.documents.budget.queryOptions());
+  const discard = useMutation(trpc.documents.discard.mutationOptions());
+
+  async function remove(id: string) {
+    try {
+      await discard.mutateAsync({ documentId: id });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: trpc.documents.list.queryKey() }),
+        queryClient.invalidateQueries({ queryKey: trpc.documents.counts.queryKey() }),
+        queryClient.invalidateQueries({ queryKey: trpc.documents.budget.queryKey() }),
+      ]);
+      toast.success("Removed, and the pages went back to your month");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not remove that");
+    }
+  }
+
+  const rows = documents.data ?? [];
+
+  return (
+    <Workspace>
+      <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b px-4">
+        <span className="text-[0.8125rem] text-muted-foreground">Documents</span>
+        {budget.data && (
+          <span className="text-[0.75rem] text-muted-foreground tabular-nums">
+            {budget.data.remaining} of {budget.data.perMonth} pages left
+          </span>
+        )}
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="flex flex-wrap items-start justify-between gap-4 px-6 py-6">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-[1.625rem] leading-none font-medium tracking-tight">
+              Documents
+            </h1>
+            <p className="max-w-xl text-[0.8125rem] leading-relaxed text-muted-foreground">
+              Every report, prescription and bill. The original is stored
+              untouched and every correction sits alongside it.
+            </p>
+          </div>
+          <UploadButton />
+        </div>
+
+        {documents.isLoading ? (
+          <div className="flex flex-col gap-px px-6">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-14 animate-pulse rounded-md bg-secondary/60" />
+            ))}
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 pb-10 text-center">
+            <HugeiconsIcon
+              icon={File01Icon}
+              size={30}
+              strokeWidth={1.3}
+              className="text-muted-foreground"
+            />
+            <div className="flex max-w-sm flex-col gap-1.5">
+              <p className="text-[0.9375rem] font-medium">No documents yet</p>
+              <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
+                Photograph the folder you are already carrying. Handwriting is
+                filed and classified, never guessed at.
+              </p>
+            </div>
+            <UploadButton />
+          </div>
+        ) : (
+          <ul className="flex flex-col border-t">
+            {rows.map((d) => (
+              <li
+                key={d.id}
+                className="group flex flex-col gap-1.5 border-b px-6 py-3.5"
+              >
+                <div className="flex items-center gap-3">
+                  <HugeiconsIcon
+                    icon={File01Icon}
+                    size={16}
+                    strokeWidth={1.5}
+                    className="shrink-0 text-muted-foreground"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-[0.8125rem]">
+                    {d.input_class
+                      ? (CLASS_LABEL[d.input_class] ?? "Document")
+                      : "Document"}
+                    {d.page_count
+                      ? ` · ${d.page_count} ${d.page_count === 1 ? "page" : "pages"}`
+                      : ""}
+                  </span>
+                  <StatusPill status={d.status as Status} />
+                  <span className="w-16 shrink-0 text-right text-[0.75rem] text-muted-foreground tabular-nums">
+                    {formatBytes(d.byte_size)}
+                  </span>
+                  <span className="w-16 shrink-0 text-right text-[0.75rem] text-muted-foreground">
+                    {new Date(d.created_at).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                    })}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Remove document"
+                    disabled={discard.isPending}
+                    onClick={() => void remove(d.id)}
+                    className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
+                  >
+                    <HugeiconsIcon icon={Delete02Icon} size={15} strokeWidth={1.6} />
+                  </button>
+                </div>
+
+                {d.rejected_reason && (
+                  <p className="flex items-center gap-2 pl-7 text-[0.6875rem] text-destructive">
+                    <HugeiconsIcon icon={Alert02Icon} size={12} strokeWidth={1.8} />
+                    {d.rejected_reason}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Workspace>
+  );
+}
