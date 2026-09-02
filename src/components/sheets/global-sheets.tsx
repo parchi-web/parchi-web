@@ -193,6 +193,7 @@ function DocumentUploadSheet() {
 
     setRunning(true);
     const supabase = createClient();
+    const outcomes: Stage[] = [];
     let filed = 0;
 
     for (const item of queue) {
@@ -213,6 +214,7 @@ function DocumentUploadSheet() {
           });
 
         if (put.error) {
+          outcomes.push("refused");
           update(item.key, { stage: "refused", reason: put.error.message });
           continue;
         }
@@ -222,11 +224,14 @@ function DocumentUploadSheet() {
 
         if (result.admitted) {
           filed++;
+          outcomes.push("filed");
           update(item.key, { stage: "filed", pages: result.pages });
         } else {
+          outcomes.push("refused");
           update(item.key, { stage: "refused", reason: result.reason });
         }
       } catch (e) {
+        outcomes.push("refused");
         update(item.key, {
           stage: "refused",
           reason: e instanceof Error ? e.message : "That upload did not go through",
@@ -242,6 +247,15 @@ function DocumentUploadSheet() {
     ]);
 
     if (filed) toast.success(filed === 1 ? "One document filed" : `${filed} documents filed`);
+
+    // Everything landed, so the sheet has nothing left to say. A refusal is not
+    // completion, so that stays open with the reason still on screen.
+    if (outcomes.length > 0 && outcomes.every((o) => o === "filed")) {
+      setTimeout(() => {
+        reset();
+        close();
+      }, 550);
+    }
   }
 
   const pending = items.filter((i) => i.stage === "waiting" || i.stage === "refused").length;
