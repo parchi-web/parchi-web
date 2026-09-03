@@ -122,40 +122,12 @@ export default async function SummaryPage({
         <>
           <section className="mt-6">
             <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-1">
-              <h2 className="text-[0.6875rem] tracking-[0.14em] uppercase">Values</h2>
+              <h2 className="text-[0.6875rem] tracking-[0.14em] uppercase">Changed</h2>
               <span className="text-[0.6875rem] text-muted-foreground">
-                {summary.rule}
+                the same measurement on two or more documents
               </span>
             </div>
-            <table className="w-full text-[0.8125rem]">
-              <tbody>
-                {summary.values.map((v) => (
-                  <tr key={v.valueId} className="border-b border-ink/15">
-                    <td className="py-1.5 pr-3">{v.analyte}</td>
-                    <td className="w-24 py-1.5 pr-2 text-right font-medium tabular-nums">
-                      {v.value}
-                      {v.unit ? ` ${v.unit}` : ""}
-                    </td>
-                    <td className="w-36 py-1.5 pr-2 text-[0.75rem] text-muted-foreground">
-                      {v.range ? `printed ${v.range}` : ""}
-                    </td>
-                    <td className="w-28 py-1.5 text-right text-[0.75rem] text-muted-foreground">
-                      {v.observedOn ? day(v.observedOn) : "undated"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          {summary.trends.length > 0 && (
-            <section className="mt-6">
-              <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-1">
-                <h2 className="text-[0.6875rem] tracking-[0.14em] uppercase">Changed</h2>
-                <span className="text-[0.6875rem] text-muted-foreground">
-                  same value on two or more documents
-                </span>
-              </div>
+            {summary.trends.length > 0 ? (
               <ul className="flex flex-col">
                 {summary.trends.map((t) => (
                   <li
@@ -164,12 +136,45 @@ export default async function SummaryPage({
                   >
                     <span>{t.analyte}</span>
                     <span className="tabular-nums">
-                      {t.firstValue} <span className="text-muted-foreground">
-                        ({month(t.firstOn)})
-                      </span>{" "}
-                      → {t.lastValue}
+                      {t.firstValue}{" "}
+                      <span className="text-muted-foreground">({month(t.firstOn)})</span> →{" "}
+                      {t.lastValue}
                       {t.unit ? ` ${t.unit}` : ""}{" "}
                       <span className="text-muted-foreground">({month(t.lastOn)})</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-2 text-[0.8125rem] leading-relaxed">
+                Nothing in these documents could be compared over time. Each laboratory
+                prints the same measurement under its own name, and Parchi will not treat
+                two spellings as one measurement until it is told they are the same. Until
+                then this page can say what each report holds, but not what moved.
+              </p>
+            )}
+          </section>
+
+          {summary.unread.length > 0 && (
+            <section className="mt-6">
+              <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-1">
+                <h2 className="text-[0.6875rem] tracking-[0.14em] uppercase">
+                  Printed but not read
+                </h2>
+                <span className="text-[0.6875rem] text-muted-foreground">
+                  shown in full, unedited
+                </span>
+              </div>
+              <ul className="flex flex-col">
+                {summary.unread.map((u, index) => (
+                  <li
+                    key={`${u.documentId}-${index}`}
+                    className="flex items-baseline justify-between gap-4 border-b border-ink/15 py-1.5 text-[0.8125rem]"
+                  >
+                    <span>{u.text}</span>
+                    <span className="shrink-0 text-[0.75rem] text-muted-foreground">
+                      {u.observedOn ? day(u.observedOn) : "undated"} · page{" "}
+                      {u.pageIndex + 1}
                     </span>
                   </li>
                 ))}
@@ -204,32 +209,35 @@ export default async function SummaryPage({
             </ul>
           </section>
 
-          {summary.unread.length > 0 && (
-            <section className="mt-6">
-              <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-1">
-                <h2 className="text-[0.6875rem] tracking-[0.14em] uppercase">
-                  Printed but not read
-                </h2>
-                <span className="text-[0.6875rem] text-muted-foreground">
-                  shown in full, unedited
-                </span>
-              </div>
-              <ul className="flex flex-col">
-                {summary.unread.map((u, index) => (
-                  <li
-                    key={`${u.documentId}-${index}`}
-                    className="flex items-baseline justify-between gap-4 border-b border-ink/15 py-1.5 text-[0.8125rem]"
-                  >
-                    <span>{u.text}</span>
-                    <span className="shrink-0 text-[0.75rem] text-muted-foreground">
-                      {u.observedOn ? day(u.observedOn) : "undated"} · page{" "}
-                      {u.pageIndex + 1}
-                    </span>
-                  </li>
+          <section className="mt-6">
+            <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-1">
+              <h2 className="text-[0.6875rem] tracking-[0.14em] uppercase">
+                Every value, as printed
+              </h2>
+              <span className="text-[0.6875rem] text-muted-foreground">
+                {summary.rule}
+              </span>
+            </div>
+            <table className="w-full text-[0.8125rem]">
+              <tbody>
+                {summary.values.map((v) => (
+                  <tr key={v.valueId} className="border-b border-ink/15">
+                    <td className="py-1.5 pr-3">{v.analyte}</td>
+                    <td className="w-24 py-1.5 pr-2 text-right font-medium tabular-nums">
+                      {v.value}
+                      {v.unit ? ` ${v.unit}` : ""}
+                    </td>
+                    <td className="w-36 py-1.5 pr-2 text-[0.75rem] text-muted-foreground">
+                      {v.range ? `printed ${v.range}` : ""}
+                    </td>
+                    <td className="w-28 py-1.5 text-right text-[0.75rem] text-muted-foreground">
+                      {v.observedOn ? day(v.observedOn) : "undated"}
+                    </td>
+                  </tr>
                 ))}
-              </ul>
-            </section>
-          )}
+              </tbody>
+            </table>
+          </section>
 
           {!summary.compresses && (
             <section className="mt-5 border border-ink px-4 py-3">
