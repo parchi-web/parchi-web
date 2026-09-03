@@ -64,7 +64,7 @@ const RELATIONSHIPS = [
   { value: "other", label: "Someone else" },
 ] as const;
 
-type Stage = "waiting" | "sending" | "reading" | "filed" | "refused";
+type Stage = "waiting" | "sending" | "counting" | "reading" | "filed" | "refused";
 
 type Item = {
   key: string;
@@ -112,7 +112,8 @@ function StageMark({ stage }: { stage: Stage }) {
 const STAGE_LABEL: Record<Stage, string> = {
   waiting: "Waiting",
   sending: "Sending",
-  reading: "Counting pages",
+  counting: "Counting pages",
+  reading: "Reading the page",
   filed: "Filed",
   refused: "Not filed",
 };
@@ -139,6 +140,7 @@ function DocumentUploadSheet() {
 
   const register = useMutation(trpc.documents.register.mutationOptions());
   const admit = useMutation(trpc.documents.admit.mutationOptions());
+  const extract = useMutation(trpc.documents.extract.mutationOptions());
 
   const people = (subjects.data ?? []).filter((r) => r.subject);
 
@@ -194,11 +196,18 @@ function DocumentUploadSheet() {
     setRunning(true);
     const supabase = createClient();
     const outcomes: Stage[] = [];
+    const notice = toast.loading(
+      queue.length === 1 ? "Uploading one document" : `Uploading ${queue.length} documents`,
+    );
     let filed = 0;
+    let at = 0;
 
     for (const item of queue) {
+      at++;
+      const of = queue.length === 1 ? "" : ` (${at} of ${queue.length})`;
       try {
         update(item.key, { stage: "sending", reason: undefined });
+        toast.loading(`Uploading${of}`, { id: notice });
 
         const ticket = await register.mutateAsync({
           subjectId,
@@ -219,16 +228,42 @@ function DocumentUploadSheet() {
           continue;
         }
 
-        update(item.key, { stage: "reading" });
+        update(item.key, { stage: "counting" });
+        toast.loading(`Counting pages${of}`, { id: notice });
         const result = await admit.mutateAsync({ documentId: ticket.documentId });
 
-        if (result.admitted) {
-          filed++;
-          outcomes.push("filed");
-          update(item.key, { stage: "filed", pages: result.pages });
-        } else {
+        if (!result.admitted) {
           outcomes.push("refused");
           update(item.key, { stage: "refused", reason: result.reason });
+          continue;
+        }
+
+        update(item.key, { stage: "reading", pages: result.pages });
+        toast.loading(`Reading the ink${of}. This can take a moment.`, { id: notice });
+        try {
+          const read = await extract.mutateAsync({ documentId: ticket.documentId });
+          filed++;
+          outcomes.push("filed");
+          update(item.key, {
+            stage: "filed",
+            pages: result.pages,
+            reason: read.read
+              ? read.values === 1
+                ? "Filed, 1 value anchored"
+                : `Filed, ${read.values} values anchored`
+              : "Filed, but nothing could be read from it",
+          });
+        } catch (e) {
+          filed++;
+          outcomes.push("filed");
+          update(item.key, {
+            stage: "filed",
+            pages: result.pages,
+            reason:
+              e instanceof Error
+                ? `Filed. ${e.message}`
+                : "Filed, but the engine did not answer",
+          });
         }
       } catch (e) {
         outcomes.push("refused");
@@ -246,10 +281,14 @@ function DocumentUploadSheet() {
       queryClient.invalidateQueries({ queryKey: trpc.documents.budget.queryKey() }),
     ]);
 
-    if (filed) toast.success(filed === 1 ? "One document filed" : `${filed} documents filed`);
+    if (filed) {
+      toast.success(filed === 1 ? "One document filed" : `${filed} documents filed`, {
+        id: notice,
+      });
+    } else {
+      toast.error("Nothing was filed", { id: notice });
+    }
 
-    // Everything landed, so the sheet has nothing left to say. A refusal is not
-    // completion, so that stays open with the reason still on screen.
     if (outcomes.length > 0 && outcomes.every((o) => o === "filed")) {
       setTimeout(() => {
         reset();
@@ -486,6 +525,7 @@ function PersonAddSheet() {
       toast.error("Say how they are related to you");
       return;
     }
+    const notice = toast.loading("Adding this person");
     try {
       await create.mutateAsync({
         fullName: fullName.trim(),
@@ -496,11 +536,13 @@ function PersonAddSheet() {
         queryClient.invalidateQueries({ queryKey: trpc.subjects.list.queryKey() }),
         queryClient.invalidateQueries({ queryKey: trpc.documents.counts.queryKey() }),
       ]);
-      toast.success("Person added");
+      toast.success("Person added", { id: notice });
       reset();
       close();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not add that person");
+      toast.error(e instanceof Error ? e.message : "Could not add that person", {
+        id: notice,
+      });
     }
   }
 
