@@ -1,8 +1,3 @@
--- Document intake: private storage, a page ledger, and admission.
---
--- The page budget is spent at admission, which is the last point before a
--- document is dispatched to extraction. Uploading costs nothing; being read
--- costs pages. That ordering is what build-plan amendment 5 asks for.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -20,8 +15,6 @@ values (
 )
 on conflict (id) do nothing;
 
--- Object keys are '<subject_id>/<document_id>'. A filename is never part of the
--- key, because filenames routinely carry a patient name and a diagnosis.
 create or replace function public.subject_from_object_path(object_name text)
 returns uuid
 language plpgsql
@@ -66,8 +59,6 @@ comment on column public.documents.admitted_at is
   'Set when the page budget was successfully debited. Nothing is dispatched to '
   'extraction before this is non null.';
 
--- A ledger rather than a counter: usage stays auditable, and returning pages
--- when a document is deleted is a negative row instead of a mutation.
 create table public.page_ledger (
   id bigint generated always as identity primary key,
   profile_id uuid not null references public.profiles (id) on delete cascade,
@@ -146,8 +137,6 @@ as $$
   from spent, allowance, window_bounds;
 $$;
 
--- Registers an upload before any bytes move, so the object key exists in one
--- place only and cannot be chosen by the client.
 create or replace function public.register_document(
   p_subject_id uuid,
   p_filename_hash text,
@@ -192,9 +181,6 @@ begin
 end;
 $$;
 
--- Spends the budget. Called once the bytes are in storage and the page count is
--- known. Refuses rather than truncating, because a partially read document is
--- the omission failure the product exists to avoid.
 create or replace function public.admit_document(
   p_document_id uuid,
   p_page_count integer,
@@ -283,8 +269,6 @@ begin
 end;
 $$;
 
--- Deleting a document returns its pages, so a mistaken upload does not cost the
--- month. The original bytes are removed by the caller in the same operation.
 create or replace function public.discard_document(p_document_id uuid)
 returns void
 language plpgsql

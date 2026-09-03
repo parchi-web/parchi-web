@@ -14,10 +14,6 @@ export const MAX_BYTES = 25 * 1024 * 1024;
 
 export const FILE_ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/*";
 
-/**
- * Windows reports an empty type for HEIC and sometimes for PDFs handed over by
- * another app, so the extension is the fallback rather than the other way round.
- */
 export function contentTypeOf(file: File): string | null {
   if (ACCEPTED.has(file.type)) return file.type;
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";

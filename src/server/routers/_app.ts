@@ -4,6 +4,12 @@ import { z } from "zod";
 import { protectedProcedure, router } from "@/server/trpc";
 import { decryptName, encryptName, nameHash } from "@/server/crypto";
 import { MAX_BYTES, isAccepted, measure } from "@/server/intake";
+import type { Coverage, Summary } from "@/server/coverage";
+import {
+  ExtractionUnavailable,
+  extract,
+  type ExtractionResult,
+} from "@/server/extraction";
 
 const RELATIONSHIPS = [
   "self",
@@ -107,6 +113,26 @@ export const appRouter = router({
   }),
 
   documents: router({
+    coverage: protectedProcedure
+      .input(z.object({ subjectId: z.string().uuid() }))
+      .query(async ({ ctx, input }) => {
+        const { data, error } = await ctx.supabase.rpc("subject_coverage", {
+          p_subject_id: input.subjectId,
+        });
+        if (error) fail(error.message);
+        return data as Coverage;
+      }),
+
+    summary: protectedProcedure
+      .input(z.object({ subjectId: z.string().uuid() }))
+      .query(async ({ ctx, input }) => {
+        const { data, error } = await ctx.supabase.rpc("subject_summary", {
+          p_subject_id: input.subjectId,
+        });
+        if (error) fail(error.message);
+        return data as Summary;
+      }),
+
     list: protectedProcedure
       .input(z.object({ subjectId: z.string().uuid().optional() }).optional())
       .query(async ({ ctx, input }) => {
@@ -162,11 +188,6 @@ export const appRouter = router({
       };
     }),
 
-    /**
-     * Reserves the row and hands back a one time upload URL. The object key is
-     * derived server side so the client cannot pick where bytes land, and the
-     * filename never leaves the browser in the clear.
-     */
     register: protectedProcedure
       .input(
         z.object({
@@ -204,12 +225,6 @@ export const appRouter = router({
         };
       }),
 
-    /**
-     * Runs after the bytes are in storage. Counts pages, then spends the budget.
-     * A document that cannot be paid for is rejected whole rather than read in
-     * part, because a half read document is the omission failure this product
-     * exists to avoid.
-     */
     admit: protectedProcedure
       .input(z.object({ documentId: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
@@ -258,6 +273,140 @@ export const appRouter = router({
           reason: row.reason ?? undefined,
           pages: measured.pages,
           remaining: row.remaining,
+        };
+      }),
+
+    extract: protectedProcedure
+      .input(z.object({ documentId: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        const { data: doc, error: docError } = await ctx.supabase
+          .from("documents")
+          .select("id, storage_path, content_type, admitted_at")
+          .eq("id", input.documentId)
+          .maybeSingle();
+        if (docError) fail(docError.message);
+        if (!doc) throw new TRPCError({ code: "NOT_FOUND" });
+        if (!doc.admitted_at) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "That document has not been admitted yet.",
+          });
+        }
+
+        const { data: blob, error: dlError } = await ctx.supabase.storage
+          .from("records")
+          .download(doc.storage_path);
+        if (dlError || !blob) fail(dlError?.message ?? "The document could not be read back.");
+
+        let result: ExtractionResult;
+        try {
+          result = await extract(blob, `${doc.id}.pdf`, doc.content_type);
+        } catch (err) {
+          const message =
+            err instanceof Error ? err.message : "The engine could not read this document.";
+
+          await ctx.supabase.rpc("record_extraction_failure", {
+            p_document_id: input.documentId,
+            p_engine_version: "unknown",
+            p_failure: message,
+          });
+
+          if (err instanceof ExtractionUnavailable) {
+            throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message });
+          }
+          return { read: false as const, reason: message };
+        }
+
+        const { data, error } = await ctx.supabase.rpc("record_extraction", {
+          p_document_id: input.documentId,
+          p_engine_version: result.engineVersion,
+          p_input_class: result.inputClass,
+          p_page_count: result.completeness.pageCount,
+          p_pages_with_text: result.completeness.pagesWithText,
+          p_coverage: result.completeness.coverage,
+          p_parsers_agree: result.completeness.parsersAgree,
+          p_page_count_by_parser: result.completeness.pageCountByParser,
+          p_disagreements: result.completeness.disagreements,
+          p_values: result.values,
+          p_observed_on: result.observedOn,
+          p_dates: result.dates,
+          p_unread: result.unread,
+        });
+        if (error) fail(error.message);
+
+        const row = (Array.isArray(data) ? data[0] : data) as {
+          admitted: number;
+          status: string;
+        };
+
+        return {
+          read: true as const,
+          values: row.admitted,
+          status: row.status,
+          coverage: result.completeness.coverage,
+          refused: result.refused.length,
+        };
+      }),
+
+    viewUrl: protectedProcedure
+      .input(z.object({ documentId: z.string().uuid() }))
+      .query(async ({ ctx, input }) => {
+        const { data: doc, error: docError } = await ctx.supabase
+          .from("documents")
+          .select("storage_path, content_type")
+          .eq("id", input.documentId)
+          .maybeSingle();
+        if (docError) fail(docError.message);
+        if (!doc) throw new TRPCError({ code: "NOT_FOUND" });
+
+        const { data, error } = await ctx.supabase.storage
+          .from("records")
+          .createSignedUrl(doc.storage_path, 300);
+        if (error) fail(error.message);
+
+        return { url: data.signedUrl, contentType: doc.content_type };
+      }),
+
+    extraction: protectedProcedure
+      .input(z.object({ documentId: z.string().uuid() }))
+      .query(async ({ ctx, input }) => {
+        const [doc, report, values, unread] = await Promise.all([
+          ctx.supabase
+            .from("documents")
+            .select("status, observed_on, date_is_ambiguous")
+            .eq("id", input.documentId)
+            .maybeSingle(),
+          ctx.supabase
+            .from("document_extractions")
+            .select(
+              "engine_version, input_class, page_count, pages_with_text, coverage, parsers_agree, disagreements, values_admitted, lines_unread, failure, extracted_at",
+            )
+            .eq("document_id", input.documentId)
+            .maybeSingle(),
+          ctx.supabase
+            .from("extracted_values")
+            .select(
+              "id, analyte_verbatim, value_verbatim, unit_verbatim, range_verbatim, page_index, anchor_x, anchor_y, anchor_w, anchor_h",
+            )
+            .eq("document_id", input.documentId)
+            .order("page_index", { ascending: true }),
+          ctx.supabase
+            .from("unread_lines")
+            .select("id, text_verbatim, page_index, box_x, box_y, box_w, box_h")
+            .eq("document_id", input.documentId)
+            .order("page_index", { ascending: true }),
+        ]);
+
+        if (report.error) fail(report.error.message);
+        if (values.error) fail(values.error.message);
+
+        return {
+          status: doc.data?.status ?? null,
+          observedOn: doc.data?.observed_on ?? null,
+          dateIsAmbiguous: doc.data?.date_is_ambiguous ?? false,
+          report: report.data,
+          values: values.data ?? [],
+          unread: unread.data ?? [],
         };
       }),
 

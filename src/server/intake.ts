@@ -21,14 +21,6 @@ export type Measured =
   | { ok: true; pages: number; inputClass: "photo" | null }
   | { ok: false; reason: string };
 
-/**
- * Counts pages for the budget only. The extraction service does its own count
- * and that one is authoritative, because page count is parser dependent on
- * malformed files and one parser agreeing with itself proves nothing.
- *
- * Input class is left null for PDFs on purpose. Deciding native text against
- * scan needs the content stream, and that decision belongs to the lane router.
- */
 export async function measure(
   bytes: ArrayBuffer,
   contentType: string,
