@@ -90,6 +90,31 @@ JOINED = re.compile(
 
 DEFINITION = re.compile(r"^[A-Z][A-Z/]{1,7}\s*-\s*\S+[\s,]\S")
 
+CLASSIFICATION = {
+    "desirable",
+    "undesirable",
+    "borderline",
+    "borderlinehigh",
+    "borderlinelow",
+    "optimal",
+    "nearoptimal",
+    "aboveoptimal",
+    "high",
+    "veryhigh",
+    "low",
+    "verylow",
+    "normal",
+    "moderate",
+    "severe",
+    "risk",
+    "highrisk",
+    "lowrisk",
+}
+
+
+def is_classification(label: str) -> bool:
+    return strip_spaces(label).lower().strip(":.-") in CLASSIFICATION
+
 
 def is_furniture(text: str) -> bool:
     stripped = text.strip()
@@ -199,6 +224,8 @@ def _read_findings(
         label = " ".join(w for w, _ in words[:at]).strip(" :.-")
         if len(re.sub(r"[^A-Za-z]", "", label)) < 3:
             continue
+        if is_classification(label):
+            continue
 
         run = _run_from(words, at)
         value = " ".join(w for w, _ in run)
@@ -291,7 +318,7 @@ def _read_line(line: list[DetectedToken]) -> ProposedValue | None:
     label = " ".join(w for w, _ in _label(words[:value_at])).strip(" :.-")
     if len(re.sub(r"[^A-Za-z]", "", label)) < 3:
         return None
-    if FURNITURE.search(label):
+    if FURNITURE.search(label) or is_classification(label):
         return None
 
     tail = words[value_at + 1 :]

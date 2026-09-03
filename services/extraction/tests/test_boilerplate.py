@@ -48,3 +48,22 @@ def test_a_method_key_is_furniture_but_a_compound_analyte_is_not() -> None:
 
 def test_a_reference_range_table_is_still_listed_because_it_carries_numbers() -> None:
     assert not is_furniture("HIGH 160-189 VERYHIGH 00S<")
+
+
+CLASSIFIERS = ["DESIRABLE", "BORDERLINE HIGH", "HIGH", "VERY HIGH", "Optimal", "Near Optimal"]
+
+ANALYTES = ["HDLCHOLESTEROL-DIRECT", "Abnormalities of Erythrocytes", "HIGH SENSITIVITY CRP"]
+
+
+@pytest.mark.parametrize("label", CLASSIFIERS)
+def test_a_range_band_is_never_an_analyte(label: str) -> None:
+    from parchi_extraction.lanes.rows import is_classification
+
+    assert is_classification(label)
+
+
+@pytest.mark.parametrize("label", ANALYTES)
+def test_a_real_analyte_is_not_mistaken_for_a_range_band(label: str) -> None:
+    from parchi_extraction.lanes.rows import is_classification
+
+    assert not is_classification(label)
