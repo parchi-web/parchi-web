@@ -44,7 +44,6 @@ export function NavUser({ name, email }: { name: string; email: string }) {
   const { isMobile, state } = useSidebar();
   const collapsed = state === "collapsed";
 
-
   async function signOut() {
     await createClient().auth.signOut();
     router.replace("/login");

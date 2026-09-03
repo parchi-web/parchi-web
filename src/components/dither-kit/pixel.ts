@@ -1,7 +1,5 @@
 import { type DitherColor, PALETTE, type Rgb } from "./palette"
 
-// 4×4 ordered (Bayer) matrix, normalized to 0-1 thresholds, the same matrix
-// the charts dither with.
 export const BAYER4 = [
   [0, 8, 2, 10],
   [12, 4, 14, 6],
@@ -11,7 +9,6 @@ export const BAYER4 = [
 
 export const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t)
 
-/** 32-bit FNV-1a hash, turns any string seed into a stable uint32. */
 export function fnv1a(str: string): number {
   let h = 0x811c9dc5
   for (let i = 0; i < str.length; i++) {
@@ -21,7 +18,6 @@ export function fnv1a(str: string): number {
   return h >>> 0
 }
 
-/** Tiny deterministic PRNG (xorshift32), returns floats in [0, 1). */
 export function xorshift32(seed: number): () => number {
   let s = seed || 0x9e3779b9
   return () => {
@@ -34,10 +30,8 @@ export function xorshift32(seed: number): () => number {
   }
 }
 
-/** A named palette colour or a raw hue (0-360). */
 export type PixelColor = DitherColor | number
 
-/** Hue (0-360) → an rgb fill tuned to sit alongside the chart palette. */
 export function hueFill(hue: number): Rgb {
   const h = ((hue % 360) + 360) % 360
   const s = 0.85
@@ -64,13 +58,10 @@ export function hueFill(hue: number): Rgb {
   ]
 }
 
-/** Resolve a {@link PixelColor} to its rgb fill. */
 export function fillOf(color: PixelColor): Rgb {
   return typeof color === "number" ? hueFill(color) : PALETTE[color].fill
 }
 
-// Bloom, same recipe as the charts: a blurred copy of the crisp canvas,
-// composited additively so the glow stays in the dither's own colour.
 export type PixelBloom = "off" | "low" | "high" | "aura"
 
 const BLOOM_PRESET: Record<
@@ -89,7 +80,6 @@ export type PixelBloomStyle = {
   imageRendering: "auto"
 }
 
-/** Style for the bloom layer canvas. null when off. */
 export function pixelBloomStyle(bloom: PixelBloom): PixelBloomStyle | null {
   if (bloom === "off") return null
   const cfg = BLOOM_PRESET[bloom]
@@ -101,7 +91,6 @@ export function pixelBloomStyle(bloom: PixelBloom): PixelBloomStyle | null {
   }
 }
 
-/** Whether the OS asks for reduced motion (skip entrances). */
 export function pixelPrefersReducedMotion(): boolean {
   return (
     window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false

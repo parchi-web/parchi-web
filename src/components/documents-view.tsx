@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { File01Icon, Delete02Icon, Alert02Icon } from "@hugeicons/core-free-icons";
@@ -10,6 +11,16 @@ import { formatBytes } from "@/lib/upload";
 import { Workspace } from "@/components/workspace";
 import { UploadButton } from "@/components/upload-button";
 import { cn } from "@/lib/utils";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 type Status =
   | "received"
@@ -62,6 +73,7 @@ export function DocumentsView() {
   const discard = useMutation(trpc.documents.discard.mutationOptions());
 
   async function remove(id: string, pages: number | null) {
+    const notice = toast.loading("Deleting this document");
     try {
       await discard.mutateAsync({ documentId: id });
       await Promise.all([
@@ -73,9 +85,12 @@ export function DocumentsView() {
         pages
           ? `Deleted. ${pages} ${pages === 1 ? "page is" : "pages are"} back in this month's ${budget.data?.perMonth ?? 200}.`
           : "Deleted.",
+        { id: notice },
       );
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not remove that");
+      toast.error(e instanceof Error ? e.message : "Could not remove that", {
+        id: notice,
+      });
     }
   }
 
@@ -143,14 +158,19 @@ export function DocumentsView() {
                     strokeWidth={1.5}
                     className="shrink-0 text-muted-foreground"
                   />
-                  <span className="min-w-0 flex-1 truncate text-[0.8125rem]">
-                    {d.input_class
-                      ? (CLASS_LABEL[d.input_class] ?? "Document")
-                      : "Document"}
-                    {d.page_count
-                      ? ` · ${d.page_count} ${d.page_count === 1 ? "page" : "pages"}`
-                      : ""}
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/documents/${d.id}`}
+                      className="inline-block max-w-full truncate align-middle text-[0.8125rem] underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+                    >
+                      {d.input_class
+                        ? (CLASS_LABEL[d.input_class] ?? "Document")
+                        : "Document"}
+                      {d.page_count
+                        ? ` · ${d.page_count} ${d.page_count === 1 ? "page" : "pages"}`
+                        : ""}
+                    </Link>
+                  </div>
                   <StatusPill status={d.status as Status} />
                   <span className="w-16 shrink-0 text-right text-[0.75rem] text-muted-foreground tabular-nums">
                     {formatBytes(d.byte_size)}
@@ -161,15 +181,34 @@ export function DocumentsView() {
                       month: "short",
                     })}
                   </span>
-                  <button
-                    type="button"
-                    aria-label="Remove document"
-                    disabled={discard.isPending}
-                    onClick={() => void remove(d.id, d.page_count)}
-                    className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
-                  >
-                    <HugeiconsIcon icon={Delete02Icon} size={15} strokeWidth={1.6} />
-                  </button>
+                  <AlertDialog>
+                    <AlertDialogTrigger
+                      aria-label="Remove document"
+                      className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
+                    >
+                      <HugeiconsIcon icon={Delete02Icon} size={15} strokeWidth={1.6} />
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogTitle>Remove this document?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        The original file is deleted from storage, along with every
+                        value read from it. Nothing about it can be recovered, and it
+                        stops counting towards anything this record answers.
+                        {d.page_count
+                          ? ` Its ${d.page_count} ${d.page_count === 1 ? "page goes" : "pages go"} back into this month's ${budget.data?.perMonth ?? 200}.`
+                          : ""}
+                      </AlertDialogDescription>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Keep it</AlertDialogCancel>
+                        <AlertDialogAction
+                          disabled={discard.isPending}
+                          onClick={() => void remove(d.id, d.page_count)}
+                        >
+                          Delete for good
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
 
                 {d.rejected_reason && (

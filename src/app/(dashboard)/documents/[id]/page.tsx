@@ -1,11 +1,20 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 
 import { api } from "@/lib/trpc/server";
 import { Workspace } from "@/components/workspace";
 import { SplitViewer } from "@/components/split-viewer";
 
 export const metadata: Metadata = { title: "Record" };
+
+const CLASS_LABEL: Record<string, string> = {
+  native_text: "Digital PDF",
+  scan: "Scan",
+  photo: "Photo",
+};
 
 export default async function DocumentPage({
   params,
@@ -22,11 +31,22 @@ export default async function DocumentPage({
   return (
     <Workspace>
       <header className="flex h-13 shrink-0 items-center gap-2 border-b px-4">
-        <span className="text-[0.8125rem] text-muted-foreground">Documents</span>
+        <Link
+          href="/documents"
+          className="-ml-1.5 inline-flex items-center gap-1.5 rounded-sm px-1.5 py-1 text-[0.8125rem] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        >
+          <HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={1.8} />
+          Documents
+        </Link>
         <span className="text-[0.8125rem] text-muted-foreground/50">/</span>
-        <span className="text-[0.8125rem]">{doc.input_class ?? "Record"}</span>
+        <span className="text-[0.8125rem]">
+          {doc.input_class ? (CLASS_LABEL[doc.input_class] ?? "Record") : "Record"}
+          {doc.page_count
+            ? ` · ${doc.page_count} ${doc.page_count === 1 ? "page" : "pages"}`
+            : ""}
+        </span>
       </header>
-      <SplitViewer status={doc.status} />
+      <SplitViewer documentId={doc.id} status={doc.status} />
     </Workspace>
   );
 }
