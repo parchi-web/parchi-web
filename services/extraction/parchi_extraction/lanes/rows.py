@@ -7,7 +7,14 @@ from dataclasses import dataclass
 
 from parchi_extraction.anchor.gate import Anchor, Anchored, anchor_value
 from parchi_extraction.geometry import Box
-from parchi_extraction.tokens import DetectedToken, fold, is_flat, is_word_gap, reading_lines
+from parchi_extraction.tokens import (
+    DetectedToken,
+    fold,
+    is_flat,
+    is_word_gap,
+    reading_lines,
+    strip_spaces,
+)
 
 NUMBER = r"[<>≤≥]?\s?\d{1,3}(?:[,\d]{0,12})?(?:\.\d+)?"
 
@@ -70,10 +77,27 @@ UNITS = {
 FURNITURE = re.compile(
     r"\b(page|report|patient|name|age|sex|ref|referred|date|sample|collected|"
     r"registered|printed|address|phone|email|lab|laboratory|pathologist|"
-    r"signature|interpretation|comment|note|end of|test\s+name|"
+    r"signature|method|interpretation|comment|note|end of|test\s+name|"
     r"result|units?|reference|range|bio\.?\s*ref|dr|md|tests?\s+done)\b",
     re.IGNORECASE,
 )
+
+JOINED = re.compile(
+    r"reportremarks|testsdone|labcode|referencerange|pleasecorrelate|"
+    r"derivedfrom|endofreport|printedon|guidelines",
+    re.IGNORECASE,
+)
+
+DEFINITION = re.compile(r"^[A-Z][A-Z/]{1,7}\s*-\s*\S+[\s,]\S")
+
+
+def is_furniture(text: str) -> bool:
+    stripped = text.strip()
+    return bool(
+        FURNITURE.search(stripped)
+        or JOINED.search(strip_spaces(stripped))
+        or DEFINITION.match(stripped)
+    )
 
 
 @dataclass(frozen=True)
@@ -156,7 +180,7 @@ def _read_findings(
             continue
 
         text = " ".join(w for w, _ in words)
-        if FURNITURE.search(text):
+        if is_furniture(text):
             continue
 
         at = next(
@@ -399,7 +423,7 @@ def unread_lines(tokens: list[DetectedToken], admitted: list[ReadValue]) -> list
         text = " ".join(w for w, _ in words)
         if len(re.sub(r"[^A-Za-z]", "", text)) < UNREAD_MIN_LETTERS:
             continue
-        if FURNITURE.search(text):
+        if is_furniture(text):
             continue
 
         box = line[0].box
