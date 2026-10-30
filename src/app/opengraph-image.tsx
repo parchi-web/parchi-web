@@ -291,7 +291,7 @@ export default async function OpengraphImage() {
             >
               Rx
             </span>
-            <span style={{ fontSize: 22 }}>Photograph every report, prescription and bill</span>
+            <span style={{ display: "flex", flex: 1, fontSize: 22, whiteSpace: "nowrap" }}>Photograph every report and bill</span>
             <span style={{ fontSize: 22, fontWeight: 700 }}>1-0-0</span>
           </div>
         </div>
