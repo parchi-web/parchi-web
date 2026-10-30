@@ -12,7 +12,7 @@ from fastapi import Depends, FastAPI, Form, Header, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from parchi_extraction.lanes import dates, native, photo, rows
+from parchi_extraction.lanes import dates, kind, native, photo, quality, rows
 
 log = logging.getLogger("parchi.extraction")
 
@@ -84,9 +84,19 @@ class CompletenessOut(BaseModel):
     disagreements: list[str]
 
 
+class QualityOut(BaseModel):
+    grade: Literal["clear", "check", "unread"]
+    reasons: list[str]
+
+
 class ExtractOut(BaseModel):
     engine_version: str = Field(serialization_alias="engineVersion")
     input_class: Literal["native_text", "scan", "photo"] = Field(serialization_alias="inputClass")
+    kind: Literal["lab_report", "prescription", "bill", "pharmacy_bill", "unsure"]
+    kind_cues: list[str] = Field(serialization_alias="kindCues")
+    facility: str
+    doctor: str
+    quality: QualityOut
     pages: list[PageOut]
     completeness: CompletenessOut
     observed_on: dt.date | None = Field(serialization_alias="observedOn")
@@ -218,6 +228,17 @@ async def extract(
     return ExtractOut(
         engine_version=ENGINE_VERSION,
         input_class=read.input_class,  # type: ignore[arg-type]
+        **_described(
+            read.tokens,
+            values,
+            input_class=read.input_class,
+            coverage=read.completeness.coverage,
+            parsers_agree=read.completeness.parsers_agree and not disagreements,
+            refused=len(refused),
+            unread=len(unread),
+            found_dates=found_dates,
+            observed=observed,
+        ),
         pages=[
             PageOut(
                 page_index=page.page_index,
@@ -336,6 +357,17 @@ def _photographed(data: bytes, content_type: str) -> ExtractOut:
     return ExtractOut(
         engine_version=photo.ENGINE_VERSION,
         input_class=seen.input_class,  # type: ignore[arg-type]
+        **_described(
+            seen.tokens,
+            values,
+            input_class=seen.input_class,
+            coverage=(pages_with_text / total) if total else 0.0,
+            parsers_agree=False,
+            refused=len(refused),
+            unread=len(unread),
+            found_dates=found_dates,
+            observed=observed,
+        ),
         pages=[
             PageOut(
                 page_index=page.page_index,
@@ -394,6 +426,40 @@ def _photographed(data: bytes, content_type: str) -> ExtractOut:
             for r in refused
         ],
     )
+
+
+def _described(
+    tokens,
+    values,
+    *,
+    input_class: str,
+    coverage: float,
+    parsers_agree: bool,
+    refused: int,
+    unread: int,
+    found_dates,
+    observed: dt.date | None,
+) -> dict:
+    sorted_as = kind.sort(tokens, values)
+    came_from = kind.origin(tokens)
+    graded = quality.grade(
+        input_class=input_class,
+        kind=sorted_as.kind,
+        coverage=coverage,
+        parsers_agree=parsers_agree,
+        values=len(values),
+        refused=refused,
+        unread=unread,
+        dated=observed is not None,
+        date_ambiguous=any(d.ambiguous for d in found_dates if d.on == observed),
+    )
+    return {
+        "kind": sorted_as.kind,
+        "kind_cues": sorted_as.cues,
+        "facility": came_from.facility,
+        "doctor": came_from.doctor,
+        "quality": QualityOut(grade=graded.grade, reasons=graded.reasons),
+    }
 
 
 def _anchor(anchor) -> AnchorOut:
