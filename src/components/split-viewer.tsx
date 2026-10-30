@@ -3,7 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, PenTool01Icon, Loading03Icon } from "@hugeicons/core-free-icons";
+import {
+  Alert02Icon,
+  PenTool01Icon,
+  Loading03Icon,
+  Tick02Icon,
+  Cancel01Icon,
+  PlusSignIcon,
+} from "@hugeicons/core-free-icons";
 
 import { useTRPC } from "@/lib/trpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +40,27 @@ type Unread = {
   box_w: number;
   box_h: number;
 };
+
+type Verdict = "correct" | "wrong" | "missed";
+
+type Review = {
+  verdict: Verdict;
+  read_analyte: string;
+  read_value: string;
+  line_verbatim: string;
+  page_index: number;
+};
+
+type Claim = {
+  pageIndex: number;
+  readAnalyte: string;
+  readValue: string;
+  lineVerbatim: string;
+};
+
+function claimKey(claim: Claim): string {
+  return JSON.stringify([claim.pageIndex, claim.readAnalyte, claim.readValue, claim.lineVerbatim]);
+}
 
 type Region = {
   id: string;
@@ -141,10 +169,82 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
+const KIND_LABEL: Record<string, string> = {
+  lab_report: "Lab report",
+  prescription: "Prescription",
+  bill: "Bill",
+  pharmacy_bill: "Pharmacy bill",
+  unsure: "Unsorted",
+};
+
+const GRADE_LABEL: Record<string, string> = {
+  clear: "Read clean",
+  check: "Check this",
+  unread: "Not read",
+};
+
+function Sorted({
+  kind,
+  cues,
+  facility,
+  doctor,
+  quality,
+  reasons,
+}: {
+  kind: string | null;
+  cues: string[];
+  facility: string;
+  doctor: string;
+  quality: string | null;
+  reasons: string[];
+}) {
+  if (!kind) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="truncate text-[0.875rem] font-medium">
+          {KIND_LABEL[kind] ?? "Document"}
+          {facility ? <span className="text-muted-foreground"> | {facility}</span> : null}
+        </span>
+        {quality && (
+          <span
+            className={cn(
+              "shrink-0 rounded-[2px] px-1.5 py-0.5 text-[0.5625rem] tracking-[0.1em] uppercase",
+              quality === "clear"
+                ? "bg-marker/40 text-foreground"
+                : quality === "check"
+                  ? "bg-flag/10 text-flag"
+                  : "bg-destructive/10 text-destructive",
+            )}
+          >
+            {GRADE_LABEL[quality]}
+          </span>
+        )}
+      </div>
+      {doctor && <span className="text-[0.75rem] text-muted-foreground">{doctor}</span>}
+      {cues.length > 0 && (
+        <span className="text-[0.6875rem] text-muted-foreground">
+          Sorted from the printed words {cues.map((c) => `“${c}”`).join(", ")}
+        </span>
+      )}
+      {reasons.length > 0 && (
+        <ul className="flex flex-col gap-0.5 pt-0.5">
+          {reasons.map((r) => (
+            <li key={r} className="text-[0.6875rem] leading-relaxed text-flag">
+              {r.charAt(0).toUpperCase() + r.slice(1)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function Coverage({
   report,
   observedOn,
   ambiguous,
+  sorted,
 }: {
   report: {
     page_count: number | null;
@@ -156,20 +256,27 @@ function Coverage({
     input_class: string | null;
     engine_version: string;
     failure: string | null;
+    quality?: string | null;
+    quality_reasons?: unknown;
   };
   observedOn: string | null;
   ambiguous: boolean;
+  sorted: { kind: string | null; cues: string[]; facility: string; doctor: string };
 }) {
   const disagreements = Array.isArray(report.disagreements)
     ? (report.disagreements as string[])
     : [];
+  const reasons = Array.isArray(report.quality_reasons)
+    ? (report.quality_reasons as string[])
+    : [];
+  const graded = Boolean(report.quality);
   const gaps = (report.page_count ?? 0) - report.pages_with_text;
   const crossChecked = report.input_class === "native_text";
   const warnings = [
     gaps > 0
       ? `${gaps} ${gaps === 1 ? "page carries" : "pages carry"} no machine readable text. Nothing on ${gaps === 1 ? "it" : "them"} was read, and nothing was guessed.`
       : null,
-    observedOn === null
+    observedOn === null && !graded
       ? "No date was found on this document, so it sits outside every period Parchi can report on."
       : null,
     ambiguous
@@ -177,6 +284,9 @@ function Coverage({
       : null,
     report.failure,
   ].filter(Boolean) as string[];
+  const shownReasons = reasons.filter(
+    (r) => !(ambiguous && r.includes("day first")) && !r.startsWith("text was found on"),
+  );
 
   const notes = crossChecked
     ? disagreements.map((d) => `The two parsers described this document differently: ${d}`)
@@ -184,7 +294,12 @@ function Coverage({
 
   return (
     <div className="flex flex-col gap-2.5 border bg-muted/40 px-3.5 py-3">
-      <dl className="grid grid-cols-4 gap-3">
+      <Sorted
+        {...sorted}
+        quality={report.quality ?? null}
+        reasons={shownReasons}
+      />
+      <dl className={cn("grid grid-cols-4 gap-3", sorted.kind && "border-t pt-2.5")}>
         <Stat label="Dated">
           {observedOn
             ? new Date(observedOn).toLocaleDateString("en-IN", {
@@ -222,6 +337,43 @@ function Coverage({
   );
 }
 
+function Mark({
+  icon,
+  label,
+  on,
+  tone,
+  disabled,
+  onClick,
+}: {
+  icon: typeof Tick02Icon;
+  label: string;
+  on: boolean;
+  tone: "marker" | "flag";
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "flex size-6 shrink-0 items-center justify-center border transition-colors disabled:opacity-50",
+        on
+          ? tone === "marker"
+            ? "border-marker bg-marker text-ink"
+            : "border-flag bg-flag text-paper"
+          : "border-transparent text-muted-foreground/50 hover:border-border hover:text-foreground",
+      )}
+    >
+      <HugeiconsIcon icon={icon} size={13} strokeWidth={2} />
+    </button>
+  );
+}
+
 export function SplitViewer({ documentId, status }: { documentId: string; status: string }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -230,6 +382,48 @@ export function SplitViewer({ documentId, status }: { documentId: string; status
   const extraction = useQuery(trpc.documents.extraction.queryOptions({ documentId }));
   const view = useQuery(trpc.documents.viewUrl.queryOptions({ documentId }));
   const reread = useMutation(trpc.documents.extract.mutationOptions());
+  const review = useMutation(trpc.documents.review.mutationOptions());
+  const withdraw = useMutation(trpc.documents.withdrawReview.mutationOptions());
+
+  async function refreshReviews() {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: trpc.documents.extraction.queryKey({ documentId }),
+      }),
+      queryClient.invalidateQueries({ queryKey: trpc.documents.correctionRate.queryKey() }),
+    ]);
+  }
+
+  async function say(claim: Claim, verdict: Verdict) {
+    try {
+      await review.mutateAsync({
+        documentId,
+        verdict,
+        pageIndex: claim.pageIndex,
+        readAnalyte: claim.readAnalyte,
+        readValue: claim.readValue,
+        lineVerbatim: claim.lineVerbatim,
+      });
+      await refreshReviews();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "That could not be recorded");
+    }
+  }
+
+  async function unsay(claim: Claim) {
+    try {
+      await withdraw.mutateAsync({
+        documentId,
+        pageIndex: claim.pageIndex,
+        readAnalyte: claim.readAnalyte,
+        readValue: claim.readValue,
+        lineVerbatim: claim.lineVerbatim,
+      });
+      await refreshReviews();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "That could not be withdrawn");
+    }
+  }
 
   async function readAgain() {
     const notice = toast.loading("Reading this document again");
@@ -254,7 +448,24 @@ export function SplitViewer({ documentId, status }: { documentId: string; status
 
   const values = (extraction.data?.values ?? []) as Value[];
   const missed = (extraction.data?.unread ?? []) as Unread[];
+  const reviews = (extraction.data?.reviews ?? []) as Review[];
   const report = extraction.data?.report ?? null;
+
+  const verdicts = new Map<string, Review>(
+    reviews.map((r) => [
+      claimKey({
+        pageIndex: r.page_index,
+        readAnalyte: r.read_analyte,
+        readValue: r.read_value,
+        lineVerbatim: r.line_verbatim,
+      }),
+      r,
+    ]),
+  );
+
+  const checked = reviews.filter((r) => r.read_analyte !== "").length;
+  const faulted = reviews.filter((r) => r.verdict !== "correct").length;
+  const saving = review.isPending || withdraw.isPending;
   const verdict = extraction.data?.status ?? status;
   const chosenValue = values.find((v) => v.id === activeId) ?? null;
   const chosenMiss = missed.find((u) => u.id === activeId) ?? null;
@@ -356,7 +567,30 @@ export function SplitViewer({ documentId, status }: { documentId: string; status
                 report={report}
                 observedOn={extraction.data?.observedOn ?? null}
                 ambiguous={extraction.data?.dateIsAmbiguous ?? false}
+                sorted={{
+                  kind: extraction.data?.kind ?? null,
+                  cues: extraction.data?.kindCues ?? [],
+                  facility: extraction.data?.facility ?? "",
+                  doctor: extraction.data?.doctor ?? "",
+                }}
               />
+            </div>
+          )}
+
+          {values.length > 0 && (
+            <div className="flex items-baseline justify-between gap-3 border-y bg-secondary/30 px-4 py-1.5">
+              <span className="text-[0.625rem] tracking-[0.1em] text-muted-foreground uppercase">
+                Checked against the page
+              </span>
+              <span className="text-[0.6875rem] text-muted-foreground tabular-nums">
+                {checked} of {values.length}
+                {faulted > 0 ? (
+                  <span className="text-flag">
+                    {" · "}
+                    {faulted} {faulted === 1 ? "correction" : "corrections"}
+                  </span>
+                ) : null}
+              </span>
             </div>
           )}
 
@@ -381,34 +615,80 @@ export function SplitViewer({ documentId, status }: { documentId: string; status
             </div>
           ) : (
             <ul className="flex flex-col border-t">
-              {values.map((v) => (
-                <li key={v.id}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveId(v.id)}
-                    className={cn(
-                      "grid w-full grid-cols-[1fr_auto] items-baseline gap-x-3 border-b px-4 py-2 text-left transition-colors",
-                      active?.id === v.id ? "bg-secondary" : "hover:bg-secondary/50",
-                    )}
-                  >
-                    <span className="truncate text-[0.8125rem]">{v.analyte_verbatim}</span>
-                    <span className="flex items-baseline gap-1.5">
-                      <span className="text-[0.9375rem] leading-none font-medium tabular-nums">
-                        {v.value_verbatim}
-                      </span>
-                      {v.unit_verbatim && (
-                        <span className="text-[0.6875rem] text-muted-foreground">
-                          {v.unit_verbatim}
-                        </span>
+              {values.map((v) => {
+                const claim: Claim = {
+                  pageIndex: v.page_index,
+                  readAnalyte: v.analyte_verbatim,
+                  readValue: v.value_verbatim,
+                  lineVerbatim: "",
+                };
+                const key = claimKey(claim);
+                const standing = verdicts.get(key) ?? null;
+                const wrong = standing?.verdict === "wrong";
+
+                function tap(verdict: Verdict) {
+                  setActiveId(v.id);
+                  if (standing?.verdict === verdict) void unsay(claim);
+                  else void say(claim, verdict);
+                }
+
+                return (
+                  <li key={v.id} className="border-b">
+                    <div
+                      className={cn(
+                        "flex items-start gap-1 pr-2 transition-colors",
+                        active?.id === v.id ? "bg-secondary" : "hover:bg-secondary/50",
                       )}
-                    </span>
-                    <span className="col-span-2 text-[0.6875rem] text-muted-foreground">
-                      {v.range_verbatim ? `printed range ${v.range_verbatim} · ` : ""}
-                      page {v.page_index + 1}
-                    </span>
-                  </button>
-                </li>
-              ))}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setActiveId(v.id)}
+                        className="grid min-w-0 flex-1 grid-cols-[1fr_auto] items-baseline gap-x-3 py-2 pl-4 text-left"
+                      >
+                        <span className="truncate text-[0.8125rem]">{v.analyte_verbatim}</span>
+                        <span className="flex items-baseline gap-1.5">
+                          <span
+                            className={cn(
+                              "text-[0.9375rem] leading-none font-medium tabular-nums",
+                              wrong ? "text-muted-foreground line-through" : "",
+                            )}
+                          >
+                            {v.value_verbatim}
+                          </span>
+                          {v.unit_verbatim && (
+                            <span className="text-[0.6875rem] text-muted-foreground">
+                              {v.unit_verbatim}
+                            </span>
+                          )}
+                        </span>
+                        <span className="col-span-2 text-[0.6875rem] text-muted-foreground">
+                          {v.range_verbatim ? `printed range ${v.range_verbatim} · ` : ""}
+                          page {v.page_index + 1}
+                        </span>
+                      </button>
+
+                      <div className="flex shrink-0 items-center gap-0.5 pt-1.5">
+                        <Mark
+                          icon={Tick02Icon}
+                          label="matches the page"
+                          tone="marker"
+                          on={standing?.verdict === "correct"}
+                          disabled={saving}
+                          onClick={() => tap("correct")}
+                        />
+                        <Mark
+                          icon={Cancel01Icon}
+                          label="does not match the page"
+                          tone="flag"
+                          on={wrong}
+                          disabled={saving}
+                          onClick={() => tap("wrong")}
+                        />
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -424,23 +704,51 @@ export function SplitViewer({ documentId, status }: { documentId: string; status
               </span>
             </div>
             <ul className="flex flex-col">
-              {missed.map((u) => (
-                <li key={u.id}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveId(u.id)}
-                    className={cn(
-                      "w-full border-b px-4 py-2 text-left text-[0.75rem] leading-relaxed transition-colors",
-                      active?.id === u.id ? "bg-secondary" : "hover:bg-secondary/50",
-                    )}
-                  >
-                    <span className="line-clamp-2">{u.text_verbatim}</span>
-                    <span className="text-[0.6875rem] text-muted-foreground">
-                      page {u.page_index + 1}
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {missed.map((u) => {
+                const claim: Claim = {
+                  pageIndex: u.page_index,
+                  readAnalyte: "",
+                  readValue: "",
+                  lineVerbatim: u.text_verbatim,
+                };
+                const key = claimKey(claim);
+                const standing = verdicts.get(key) ?? null;
+
+                return (
+                  <li key={u.id} className="border-b">
+                    <div
+                      className={cn(
+                        "flex items-start gap-1 pr-2 transition-colors",
+                        active?.id === u.id ? "bg-secondary" : "hover:bg-secondary/50",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setActiveId(u.id)}
+                        className="min-w-0 flex-1 py-2 pl-4 text-left text-[0.75rem] leading-relaxed"
+                      >
+                        <span className="line-clamp-2">{u.text_verbatim}</span>
+                        <span className="text-[0.6875rem] text-muted-foreground">
+                          page {u.page_index + 1}
+                        </span>
+                      </button>
+
+                      <Mark
+                        icon={PlusSignIcon}
+                        label="a value is printed on this line"
+                        tone="flag"
+                        on={standing !== null}
+                        disabled={saving}
+                        onClick={() => {
+                          setActiveId(u.id);
+                          if (standing) void unsay(claim);
+                          else void say(claim, "missed");
+                        }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
             <p className="px-4 py-2.5 text-[0.6875rem] leading-relaxed text-muted-foreground">
               These lines carry text the reader could not turn into a value. Nothing on
@@ -458,7 +766,8 @@ export function SplitViewer({ documentId, status }: { documentId: string; status
           />
           <p className="text-[0.6875rem] leading-snug text-muted-foreground">
             Ranges are the ones printed on this report. Parchi does not say what a value means
-            for a person.
+            for a person. A tick or a cross only tells Parchi how well it read this page. It
+            never changes a reading.
           </p>
         </div>
       </section>

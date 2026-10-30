@@ -78,3 +78,28 @@ export type Summary =
       compresses: boolean;
       generatedAt: string;
     };
+
+export type TrendReading = {
+  valueId: string;
+  documentId: string;
+  pageIndex: number;
+  on: string;
+  printed: string;
+  amount: number;
+  range: string;
+  low: number | null;
+  high: number | null;
+};
+
+export type Trends = {
+  series: {
+    measurement: string;
+    unit: string;
+    spellings: string[];
+    readings: TrendReading[];
+  }[];
+  once: number;
+  split: string[];
+  undated: number;
+  worded: number;
+};

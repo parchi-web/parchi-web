@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -47,6 +48,56 @@ const CLASS_LABEL: Record<string, string> = {
   photo: "Photo",
 };
 
+type Kind = "lab_report" | "prescription" | "bill" | "pharmacy_bill" | "unsure";
+
+type Grade = "clear" | "check" | "unread";
+
+const KIND_LABEL: Record<Kind, string> = {
+  lab_report: "Lab report",
+  prescription: "Prescription",
+  bill: "Bill",
+  pharmacy_bill: "Pharmacy bill",
+  unsure: "Unsorted",
+};
+
+const FILTERS: { key: Kind | "all"; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "lab_report", label: "Lab reports" },
+  { key: "prescription", label: "Prescriptions" },
+  { key: "bill", label: "Bills" },
+  { key: "pharmacy_bill", label: "Pharmacy bills" },
+  { key: "unsure", label: "Unsorted" },
+];
+
+const GRADE_LABEL: Record<Grade, string> = {
+  clear: "Read clean",
+  check: "Check this",
+  unread: "Not read",
+};
+
+function gradeOf(row: { document_extractions: unknown }): Grade | null {
+  const joined = row.document_extractions as { quality: Grade | null } | { quality: Grade | null }[] | null;
+  const one = Array.isArray(joined) ? joined[0] : joined;
+  return one?.quality ?? null;
+}
+
+function GradePill({ grade }: { grade: Grade }) {
+  return (
+    <span
+      className={cn(
+        "rounded-[2px] px-1.5 py-0.5 text-[0.5625rem] tracking-[0.1em] uppercase",
+        grade === "clear"
+          ? "bg-marker/40 text-foreground"
+          : grade === "check"
+            ? "bg-flag/10 text-flag"
+            : "bg-destructive/10 text-destructive",
+      )}
+    >
+      {GRADE_LABEL[grade]}
+    </span>
+  );
+}
+
 function StatusPill({ status }: { status: Status }) {
   return (
     <span
@@ -70,7 +121,9 @@ export function DocumentsView() {
 
   const documents = useQuery(trpc.documents.list.queryOptions());
   const budget = useQuery(trpc.documents.budget.queryOptions());
+  const fidelity = useQuery(trpc.documents.correctionRate.queryOptions());
   const discard = useMutation(trpc.documents.discard.mutationOptions());
+  const [filter, setFilter] = useState<Kind | "all">("all");
 
   async function remove(id: string, pages: number | null) {
     const notice = toast.loading("Deleting this document");
@@ -94,7 +147,9 @@ export function DocumentsView() {
     }
   }
 
-  const rows = documents.data ?? [];
+  const all = documents.data ?? [];
+  const rows = filter === "all" ? all : all.filter((d) => (d.kind ?? "unsure") === filter);
+  const rate = fidelity.data ?? null;
 
   return (
     <Workspace>
@@ -127,7 +182,7 @@ export function DocumentsView() {
               <div key={i} className="h-14 animate-pulse rounded-md bg-secondary/60" />
             ))}
           </div>
-        ) : rows.length === 0 ? (
+        ) : all.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 pb-10 text-center">
             <HugeiconsIcon
               icon={File01Icon}
@@ -145,7 +200,51 @@ export function DocumentsView() {
             <UploadButton />
           </div>
         ) : (
-          <ul className="flex flex-col border-t">
+          <>
+            {rate && rate.reportsReviewed > 0 && (
+              <div className="mx-6 mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border px-4 py-2.5">
+                <span className="text-[0.6875rem] leading-relaxed text-muted-foreground">
+                  {rate.corrections} {rate.corrections === 1 ? "correction" : "corrections"} across{" "}
+                  {rate.reportsReviewed}{" "}
+                  {rate.reportsReviewed === 1 ? "report" : "reports"} you have checked against the
+                  page.
+                </span>
+                <span className="flex items-baseline gap-2 text-[0.75rem] tabular-nums">
+                  <span
+                    className={cn(
+                      "font-medium",
+                      rate.perReport !== null && rate.perReport > rate.target ? "text-flag" : "",
+                    )}
+                  >
+                    {rate.perReport?.toFixed(2) ?? "0.00"}
+                  </span>
+                  <span className="text-[0.6875rem] text-muted-foreground">
+                    per report, against {rate.target.toFixed(2)}
+                  </span>
+                </span>
+              </div>
+            )}
+            <div role="tablist" className="flex flex-wrap gap-1 px-6 pb-3">
+              {FILTERS.filter(
+                (f) => f.key === "all" || all.some((d) => (d.kind ?? "unsure") === f.key),
+              ).map((f) => (
+                <button
+                  key={f.key}
+                  role="tab"
+                  aria-selected={filter === f.key}
+                  onClick={() => setFilter(f.key)}
+                  className={cn(
+                    "rounded-[2px] px-2 py-1 text-[0.75rem] transition-colors",
+                    filter === f.key
+                      ? "bg-secondary text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <ul className="flex flex-col border-t">
             {rows.map((d) => (
               <li
                 key={d.id}
@@ -163,15 +262,33 @@ export function DocumentsView() {
                       href={`/documents/${d.id}`}
                       className="inline-block max-w-full truncate align-middle text-[0.8125rem] underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
                     >
-                      {d.input_class
-                        ? (CLASS_LABEL[d.input_class] ?? "Document")
-                        : "Document"}
-                      {d.page_count
-                        ? ` · ${d.page_count} ${d.page_count === 1 ? "page" : "pages"}`
-                        : ""}
+                      {d.kind ? KIND_LABEL[d.kind as Kind] : "Document"}
+                      {d.facility_verbatim ? ` · ${d.facility_verbatim}` : ""}
                     </Link>
+                    <p className="truncate text-[0.6875rem] text-muted-foreground">
+                      {[
+                        d.doctor_verbatim,
+                        d.observed_on
+                          ? new Date(d.observed_on).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })
+                          : null,
+                        d.input_class ? CLASS_LABEL[d.input_class] : null,
+                        d.page_count
+                          ? `${d.page_count} ${d.page_count === 1 ? "page" : "pages"}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" | ")}
+                    </p>
                   </div>
-                  <StatusPill status={d.status as Status} />
+                  {gradeOf(d) ? (
+                    <GradePill grade={gradeOf(d) as Grade} />
+                  ) : (
+                    <StatusPill status={d.status as Status} />
+                  )}
                   <span className="w-16 shrink-0 text-right text-[0.75rem] text-muted-foreground tabular-nums">
                     {formatBytes(d.byte_size)}
                   </span>
@@ -219,7 +336,8 @@ export function DocumentsView() {
                 )}
               </li>
             ))}
-          </ul>
+            </ul>
+          </>
         )}
       </div>
     </Workspace>

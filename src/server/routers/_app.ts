@@ -4,12 +4,26 @@ import { z } from "zod";
 import { protectedProcedure, router } from "@/server/trpc";
 import { decryptName, encryptName, nameHash } from "@/server/crypto";
 import { MAX_BYTES, isAccepted, measure } from "@/server/intake";
-import type { Coverage, Summary } from "@/server/coverage";
+import type { Coverage, Summary, Trends } from "@/server/coverage";
 import {
   ExtractionUnavailable,
   extract,
   type ExtractionResult,
 } from "@/server/extraction";
+
+const VERDICTS = ["correct", "wrong", "missed"] as const;
+
+export type CorrectionRate = {
+  reportsReviewed: number;
+  readingsReviewed: number;
+  corrections: number;
+  perReport: number | null;
+  target: number;
+  byFault: {
+    wrong: number;
+    missed: number;
+  };
+};
 
 const RELATIONSHIPS = [
   "self",
@@ -133,13 +147,23 @@ export const appRouter = router({
         return data as Summary;
       }),
 
+    trends: protectedProcedure
+      .input(z.object({ subjectId: z.string().uuid() }))
+      .query(async ({ ctx, input }) => {
+        const { data, error } = await ctx.supabase.rpc("subject_trends", {
+          p_subject_id: input.subjectId,
+        });
+        if (error) fail(error.message);
+        return data as Trends;
+      }),
+
     list: protectedProcedure
       .input(z.object({ subjectId: z.string().uuid().optional() }).optional())
       .query(async ({ ctx, input }) => {
         let q = ctx.supabase
           .from("documents")
           .select(
-            "id, subject_id, status, input_class, page_count, byte_size, content_type, rejected_reason, admitted_at, created_at",
+            "id, subject_id, status, input_class, kind, facility_verbatim, doctor_verbatim, observed_on, page_count, byte_size, content_type, rejected_reason, admitted_at, created_at, document_extractions(quality)",
           )
           .order("created_at", { ascending: false });
         if (input?.subjectId) q = q.eq("subject_id", input.subjectId);
@@ -331,6 +355,13 @@ export const appRouter = router({
           p_observed_on: result.observedOn,
           p_dates: result.dates,
           p_unread: result.unread,
+          p_refused: result.refused.length,
+          p_kind: result.kind,
+          p_kind_cues: result.kindCues,
+          p_facility: result.facility,
+          p_doctor: result.doctor,
+          p_quality: result.quality.grade,
+          p_quality_reasons: result.quality.reasons,
         });
         if (error) fail(error.message);
 
@@ -370,16 +401,18 @@ export const appRouter = router({
     extraction: protectedProcedure
       .input(z.object({ documentId: z.string().uuid() }))
       .query(async ({ ctx, input }) => {
-        const [doc, report, values, unread] = await Promise.all([
+        const [doc, report, values, unread, reviews] = await Promise.all([
           ctx.supabase
             .from("documents")
-            .select("status, observed_on, date_is_ambiguous")
+            .select(
+              "status, observed_on, date_is_ambiguous, kind, kind_cues, facility_verbatim, doctor_verbatim",
+            )
             .eq("id", input.documentId)
             .maybeSingle(),
           ctx.supabase
             .from("document_extractions")
             .select(
-              "engine_version, input_class, page_count, pages_with_text, coverage, parsers_agree, disagreements, values_admitted, lines_unread, failure, extracted_at",
+              "engine_version, input_class, page_count, pages_with_text, coverage, parsers_agree, disagreements, values_admitted, values_refused, lines_unread, failure, extracted_at, quality, quality_reasons",
             )
             .eq("document_id", input.documentId)
             .maybeSingle(),
@@ -395,20 +428,84 @@ export const appRouter = router({
             .select("id, text_verbatim, page_index, box_x, box_y, box_w, box_h")
             .eq("document_id", input.documentId)
             .order("page_index", { ascending: true }),
+          ctx.supabase
+            .from("value_reviews")
+            .select(
+              "verdict, read_analyte, read_value, line_verbatim, page_index",
+            )
+            .eq("document_id", input.documentId),
         ]);
 
         if (report.error) fail(report.error.message);
         if (values.error) fail(values.error.message);
+        if (reviews.error) fail(reviews.error.message);
 
         return {
           status: doc.data?.status ?? null,
           observedOn: doc.data?.observed_on ?? null,
           dateIsAmbiguous: doc.data?.date_is_ambiguous ?? false,
+          kind: doc.data?.kind ?? null,
+          kindCues: doc.data?.kind_cues ?? [],
+          facility: doc.data?.facility_verbatim ?? "",
+          doctor: doc.data?.doctor_verbatim ?? "",
           report: report.data,
           values: values.data ?? [],
           unread: unread.data ?? [],
+          reviews: reviews.data ?? [],
         };
       }),
+
+    review: protectedProcedure
+      .input(
+        z.object({
+          documentId: z.string().uuid(),
+          verdict: z.enum(VERDICTS),
+          pageIndex: z.number().int().min(0),
+          readAnalyte: z.string().max(400).default(""),
+          readValue: z.string().max(200).default(""),
+          lineVerbatim: z.string().max(2000).default(""),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const { data, error } = await ctx.supabase.rpc("record_review", {
+          p_document_id: input.documentId,
+          p_verdict: input.verdict,
+          p_page_index: input.pageIndex,
+          p_read_analyte: input.readAnalyte,
+          p_read_value: input.readValue,
+          p_line_verbatim: input.lineVerbatim,
+        });
+        if (error) fail(error.message);
+        return { id: data as string };
+      }),
+
+    withdrawReview: protectedProcedure
+      .input(
+        z.object({
+          documentId: z.string().uuid(),
+          pageIndex: z.number().int().min(0),
+          readAnalyte: z.string().max(400).default(""),
+          readValue: z.string().max(200).default(""),
+          lineVerbatim: z.string().max(2000).default(""),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const { error } = await ctx.supabase.rpc("withdraw_review", {
+          p_document_id: input.documentId,
+          p_page_index: input.pageIndex,
+          p_read_analyte: input.readAnalyte,
+          p_read_value: input.readValue,
+          p_line_verbatim: input.lineVerbatim,
+        });
+        if (error) fail(error.message);
+        return { ok: true };
+      }),
+
+    correctionRate: protectedProcedure.query(async ({ ctx }) => {
+      const { data, error } = await ctx.supabase.rpc("correction_rate");
+      if (error) fail(error.message);
+      return data as CorrectionRate;
+    }),
 
     discard: protectedProcedure
       .input(z.object({ documentId: z.string().uuid() }))

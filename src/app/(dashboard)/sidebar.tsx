@@ -43,7 +43,7 @@ const groups: NavGroup[] = [
     items: [
       { href: "/documents", label: "Documents", icon: File01Icon },
       { href: "/timeline", label: "Timeline", icon: Calendar03Icon, soon: true },
-      { href: "/trends", label: "Trends", icon: ChartLineData01Icon, soon: true },
+      { href: "/trends", label: "Trends", icon: ChartLineData01Icon },
     ],
   },
   {
