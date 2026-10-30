@@ -1,0 +1,6 @@
+services/
+docs/
+.playwright-mcp/
+.github/
+*.md
+!README.md
