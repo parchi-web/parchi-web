@@ -1,18 +1,12 @@
 import Link from "next/link";
 
-import { Doodle } from "@/components/doodle";
+import { DrawnDoodle, DrawnSignature, Investigations, StampIn } from "@/components/landing/slip-live";
 import { cn } from "@/lib/utils";
 
 const RX = [
   { line: "Photograph every report, prescription and bill", dose: "1-0-0", when: "as it comes" },
   { line: "Ask the folder in plain words", dose: "SOS", when: "whenever you need" },
   { line: "Print one page for the doctor", dose: "0-0-1", when: "before each visit" },
-];
-
-const CBC = [
-  { test: "RBC count", result: "4.1", range: "4.5 - 5.5" },
-  { test: "Haemoglobin", result: "9.2", range: "13.0 - 17.0", lit: true },
-  { test: "Platelets", result: "2.41", range: "1.5 - 4.1" },
 ];
 
 const ADVICE = [
@@ -43,20 +37,6 @@ function Field({
   );
 }
 
-function Stamp({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "pointer-events-none absolute inline-flex flex-col items-center border-[3px] border-double border-ink/55 px-3 py-1 text-center text-[0.75rem] leading-tight font-bold tracking-[0.2em] text-ink/55 uppercase mix-blend-multiply select-none",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
 function Staple() {
   return (
     <svg aria-hidden viewBox="0 0 60 16" className="absolute -top-2 left-10 z-10 h-4 w-14 -rotate-6">
@@ -66,21 +46,6 @@ function Staple() {
         className="stroke-graphite"
         strokeWidth={2.4}
         strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function Signature() {
-  return (
-    <svg aria-hidden viewBox="0 0 220 60" className="h-12 w-44 overflow-visible">
-      <path
-        d="M6 44 C 18 10, 30 10, 30 34 C 30 48, 22 50, 26 36 C 32 18, 46 14, 50 30 C 53 42, 60 44, 66 28 C 70 18, 78 20, 80 32 C 82 44, 92 40, 98 26 C 104 14, 114 22, 112 34 C 110 46, 124 40, 134 30 C 146 20, 168 34, 210 22"
-        fill="none"
-        className="stroke-ink"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
       />
     </svg>
   );
@@ -126,7 +91,7 @@ export function OpdSlip() {
           </header>
 
           <p className="py-8 text-center text-[clamp(1.625rem,4.4vw,2.625rem)] leading-[1.12] font-medium tracking-[-0.025em]">
-            The folder you already carry, finally <Doodle double>answerable</Doodle>.
+            The folder you already carry, finally <DrawnDoodle>answerable</DrawnDoodle>.
           </p>
 
           <div className="relative grid gap-x-8 gap-y-4 pb-6 sm:grid-cols-2">
@@ -134,10 +99,10 @@ export function OpdSlip() {
             <Field label="Age / Sex" value="64 / F" />
             <Field label="Date" value="14.03.2026" />
             <Field label="Ref. by" value="Dr. Meera Iyer" className="sm:col-span-2" />
-            <Stamp className="-top-3 right-0 rotate-[-11deg] sm:right-4">
+            <StampIn rotate={-11} delay={0.4} className="-top-3 right-0 sm:right-4">
               Filed
               <span className="text-[0.5625rem] tracking-[0.14em]">14 Mar 2026</span>
-            </Stamp>
+            </StampIn>
           </div>
 
           <Section label="C/O">
@@ -171,34 +136,7 @@ export function OpdSlip() {
           </Section>
 
           <Section label="Investigations">
-            <div className="relative">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="border-b border-ink text-[0.625rem] tracking-[0.14em] text-pencil uppercase">
-                    <th className="pb-1.5 font-normal">Test</th>
-                    <th className="pb-1.5 font-normal">Result</th>
-                    <th className="pb-1.5 text-right font-normal">Printed range</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {CBC.map((r) => (
-                    <tr key={r.test} className="border-b border-ink/10">
-                      <td className="py-2 text-[0.875rem]">
-                        <span className={r.lit ? "bg-marker px-1" : ""}>{r.test}</span>
-                      </td>
-                      <td className="py-2 text-[0.875rem] font-medium tabular-nums">{r.result}</td>
-                      <td className="py-2 text-right text-[0.8125rem] text-pencil tabular-nums">
-                        {r.range}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="mt-3 text-[0.8125rem] text-graphite">
-                Asked &ldquo;what was her haemoglobin in March&rdquo;. Answer: 9.2, from file
-                01, page 1, row 2. Every answer names the line it was read from.
-              </p>
-            </div>
+            <Investigations />
           </Section>
 
           <Section label="Diagnosis">
@@ -206,9 +144,6 @@ export function OpdSlip() {
               <p className="text-[1rem]">
                 Not ours to make. <span className="text-pencil">That is your doctor&apos;s job.</span>
               </p>
-              <Stamp className="-top-1 right-0 hidden rotate-[6deg] md:inline-flex">
-                Read from the ink
-              </Stamp>
             </div>
           </Section>
 
@@ -222,13 +157,16 @@ export function OpdSlip() {
             </ul>
           </Section>
 
-          <div className="mt-4 flex flex-col gap-8 border-t-4 border-double border-ink pt-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="relative mt-4 flex flex-col gap-8 border-t-4 border-double border-ink pt-6 sm:flex-row sm:items-end sm:justify-between">
+            <StampIn rotate={-6} delay={0.2} className="top-6 left-[38%] hidden sm:inline-flex">
+              Read from the ink
+            </StampIn>
             <div className="flex flex-col gap-1 text-[0.75rem] text-pencil">
               <span>Valid for life. Free while we are building.</span>
               <span>Already registered? <Link href="/login" className="text-ink underline underline-offset-4">Sign in</Link></span>
             </div>
             <div className="flex flex-col items-start gap-1 sm:items-end">
-              <Signature />
+              <DrawnSignature />
               <span className="w-full border-t border-ink/50 pt-1 text-[0.625rem] tracking-[0.14em] text-pencil uppercase sm:text-right">
                 Signature of the record keeper
               </span>
