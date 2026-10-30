@@ -128,6 +128,9 @@ export function Investigations() {
   );
 }
 
+const INK =
+  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='i'><feTurbulence type='fractalNoise' baseFrequency='0.55' numOctaves='3' seed='7'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.2 -0.15'/></filter><rect width='100%' height='100%' filter='url(%23i)'/></svg>\")";
+
 export function StampIn({
   children,
   className,
@@ -147,7 +150,7 @@ export function StampIn({
       whileInView={{ opacity: 1, scale: 1, rotate }}
       viewport={{ once: true, margin: "-60px" }}
       transition={{ duration: 0.28, delay, ease: EASE }}
-      style={{ rotate }}
+      style={{ rotate, maskImage: INK, WebkitMaskImage: INK }}
       className={cn(
         "pointer-events-none absolute inline-flex flex-col items-center border-[3px] border-double border-ink/55 px-3 py-1 text-center text-[0.75rem] leading-tight font-bold tracking-[0.2em] text-ink/55 uppercase mix-blend-multiply select-none",
         className,

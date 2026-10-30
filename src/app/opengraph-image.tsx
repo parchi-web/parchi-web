@@ -4,45 +4,12 @@ import { ImageResponse } from "next/og";
 import { brand } from "@/lib/site";
 
 export const alt =
-  "Parchi, ten years of hospital paper, one search box. A pathology slip with the haemoglobin row highlighted.";
+  "Parchi. An out-patient parchi slip that reads: the folder you already carry, finally answerable. The haemoglobin row is highlighted and the slip is stamped filed.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const BAR = "rgba(22,19,31,0.12)";
-
-function Bar({ w, y }: { w: number; y: number }) {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top: y,
-        left: 34,
-        width: w,
-        height: 9,
-        borderRadius: 5,
-        background: BAR,
-      }}
-    />
-  );
-}
-
-function Value({ y }: { y: number }) {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top: y,
-        right: 34,
-        width: 58,
-        height: 9,
-        borderRadius: 5,
-        background: BAR,
-      }}
-    />
-  );
-}
-
-const HEADLINE = ["Ten years of", "hospital paper,", "one search box"] as const;
+const RULE = "rgba(22,19,31,0.14)";
+const PENCIL = "#5d6670";
 
 async function font(file: string) {
   try {
@@ -51,6 +18,42 @@ async function font(file: string) {
   } catch {
     return null;
   }
+}
+
+function Field({
+  label,
+  value,
+  width,
+}: {
+  label: string;
+  value: string;
+  width: number;
+}) {
+  return (
+    <div style={{ display: "flex", alignItems: "flex-end", gap: 12, width }}>
+      <span
+        style={{
+          fontSize: 15,
+          letterSpacing: 2,
+          color: PENCIL,
+          textTransform: "uppercase",
+        }}
+      >
+        {label}
+      </span>
+      <span
+        style={{
+          display: "flex",
+          flex: 1,
+          fontSize: 22,
+          paddingBottom: 4,
+          borderBottom: `2px dashed rgba(22,19,31,0.3)`,
+        }}
+      >
+        {value}
+      </span>
+    </div>
+  );
 }
 
 export default async function OpengraphImage() {
@@ -70,233 +73,230 @@ export default async function OpengraphImage() {
         width: "100%",
         height: "100%",
         display: "flex",
+        justifyContent: "center",
         background: brand.drape,
         color: brand.ink,
         fontFamily: fonts.length ? "e-Ukraine" : "sans-serif",
+        position: "relative",
       }}
     >
       <div
         style={{
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          padding: "56px 0 56px 64px",
-          width: 700,
+          position: "absolute",
+          top: 70,
+          left: 230,
+          width: 760,
+          height: 640,
+          background: "rgba(252,251,248,0.7)",
+          transform: "rotate(1.6deg)",
+          boxShadow: "0 18px 40px rgba(22,19,31,0.18)",
         }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <svg width="30" height="30" viewBox="0 0 24 24" fill={brand.ink}>
-            <path
-              fillRule="evenodd"
-              clipRule="evenodd"
-              d="M0 8h16v16H0V8Zm24 0a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"
-            />
-          </svg>
-          <span style={{ fontSize: 30, fontWeight: 700, letterSpacing: -1 }}>
-            PARCHI
-          </span>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <div
-            style={{
-              display: "flex",
-              fontSize: 58,
-              fontWeight: 700,
-              lineHeight: 1.12,
-              letterSpacing: -1.8,
-              textTransform: "uppercase",
-            }}
-          >
-            {HEADLINE[0]}
-          </div>
-          <div
-            style={{
-              display: "flex",
-              fontSize: 58,
-              fontWeight: 700,
-              lineHeight: 1.12,
-              letterSpacing: -1.8,
-              textTransform: "uppercase",
-            }}
-          >
-            {HEADLINE[1]}
-          </div>
-          <div
-            style={{
-              display: "flex",
-              alignSelf: "flex-start",
-              background: brand.marker,
-              padding: "2px 10px 8px",
-              fontSize: 58,
-              fontWeight: 700,
-              lineHeight: 1.12,
-              letterSpacing: -1.8,
-              textTransform: "uppercase",
-            }}
-          >
-            {HEADLINE[2]}
-          </div>
-        </div>
-
-        <div style={{ display: "flex", fontSize: 23, maxWidth: 560 }}>
-          Photograph the folder. Every answer arrives with the page it was read
-          from.
-        </div>
-      </div>
+      />
 
       <div
         style={{
+          position: "absolute",
+          top: 52,
+          left: 220,
+          width: 760,
+          height: 640,
           display: "flex",
-          position: "relative",
-          width: 528,
-          height: "100%",
+          flexDirection: "column",
+          background: brand.paper,
+          transform: "rotate(-0.6deg)",
+          boxShadow: "0 22px 48px rgba(22,19,31,0.26)",
         }}
       >
         <div
           style={{
-            position: "absolute",
-            top: 68,
-            left: 12,
-            width: 330,
-            height: 430,
-            background: brand.paper,
-            borderRadius: 4,
-            transform: "rotate(-2deg)",
-            opacity: 0.6,
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            top: 56,
-            left: 30,
-            width: 342,
-            height: 448,
             display: "flex",
-            flexDirection: "column",
-            background: brand.paper,
-            borderRadius: 4,
-            boxShadow: "0 30px 50px rgba(22,19,31,0.28)",
+            justifyContent: "space-between",
+            padding: "14px 40px",
+            borderBottom: "3px dashed rgba(22,19,31,0.25)",
+            fontSize: 15,
           }}
         >
-          <div
+          <span
             style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "flex-end",
-              padding: "26px 34px 12px",
-              borderBottom: "1.5px solid rgba(22,19,31,0.42)",
+              letterSpacing: 3,
+              color: PENCIL,
+              textTransform: "uppercase",
             }}
           >
-            <span
-              style={{
-                fontSize: 14,
-                fontWeight: 700,
-                letterSpacing: 0.8,
-                whiteSpace: "nowrap",
-              }}
-            >
-              SUNRISE PATHOLOGY
-            </span>
-            <span
-              style={{
-                fontSize: 11,
-                color: "rgba(22,19,31,0.5)",
-                whiteSpace: "nowrap",
-              }}
-            >
-              14 MAR 2026
-            </span>
-          </div>
-
-          <Bar w={150} y={92} />
-          <Value y={92} />
-          <Bar w={188} y={124} />
-          <Value y={124} />
-
-          <div
-            style={{
-              position: "absolute",
-              top: 152,
-              left: 22,
-              width: 298,
-              height: 40,
-              background: brand.marker,
-              borderRadius: 3,
-            }}
-          />
-          <div
-            style={{
-              position: "absolute",
-              top: 163,
-              left: 34,
-              display: "flex",
-              justifyContent: "space-between",
-              width: 274,
-              fontSize: 17,
-            }}
-          >
-            <span>Haemoglobin</span>
-            <span style={{ color: brand.flag, fontWeight: 700 }}>9.2</span>
-          </div>
-
-          <Bar w={166} y={216} />
-          <Value y={216} />
-          <Bar w={132} y={248} />
-          <Value y={248} />
-          <Bar w={178} y={280} />
-          <Value y={280} />
-
-          <div
-            style={{
-              position: "absolute",
-              bottom: 26,
-              left: 34,
-              display: "flex",
-              fontSize: 11,
-              color: "rgba(22,19,31,0.45)",
-              letterSpacing: 0.6,
-            }}
-          >
-            ELECTRONICALLY GENERATED
-          </div>
+            Keep this half
+          </span>
+          <span style={{ fontWeight: 700 }}>Regn. No. 0417</span>
         </div>
 
         <div
           style={{
             position: "absolute",
-            bottom: 58,
             right: 44,
+            top: 92,
             display: "flex",
             flexDirection: "column",
-            background: brand.paper,
-            border: `2px solid ${brand.ink}`,
-            borderRadius: 4,
-            boxShadow: `10px 10px 0 ${brand.ink}`,
-            padding: "16px 20px",
+            alignItems: "center",
+            padding: "4px 14px",
+            border: "4px solid rgba(22,19,31,0.55)",
+            color: "rgba(22,19,31,0.55)",
+            fontSize: 20,
+            fontWeight: 700,
+            letterSpacing: 5,
+            transform: "rotate(-11deg)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-            <span style={{ fontSize: 52, fontWeight: 700, letterSpacing: -2 }}>
-              9.2
+          FILED
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            padding: "26px 40px 0",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              paddingBottom: 14,
+              borderBottom: `4px solid ${brand.ink}`,
+            }}
+          >
+            <span
+              style={{
+                fontSize: 54,
+                fontWeight: 700,
+                letterSpacing: 18,
+                lineHeight: 1,
+              }}
+            >
+              PARCHI
             </span>
             <span
               style={{
-                fontSize: 18,
-                color: "rgba(22,19,31,0.5)",
-                paddingBottom: 8,
+                marginTop: 8,
+                fontSize: 14,
+                letterSpacing: 4,
+                color: PENCIL,
+                textTransform: "uppercase",
               }}
             >
-              g/dL
+              Family records | out-patient slip
             </span>
           </div>
-          <div style={{ display: "flex", fontSize: 14, marginTop: 2 }}>
-            read from page 2 of 4
+
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              padding: "26px 0 22px",
+              fontSize: 40,
+              fontWeight: 700,
+              letterSpacing: -1.5,
+              lineHeight: 1.12,
+            }}
+          >
+            <span style={{ whiteSpace: "nowrap" }}>
+              The folder you already carry,
+            </span>
+            <span style={{ display: "flex", gap: 14 }}>
+              <span>finally</span>
+              <span style={{ display: "flex", position: "relative" }}>
+                <span
+                  style={{
+                    position: "absolute",
+                    left: -6,
+                    right: -6,
+                    bottom: -2,
+                    height: 16,
+                    borderRadius: 8,
+                    background: brand.marker,
+                    transform: "rotate(-1.2deg)",
+                  }}
+                />
+                <span style={{ position: "relative" }}>answerable.</span>
+              </span>
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              position: "relative",
+            }}
+          >
+            <Field label="Name" value="Asha Kulkarni" width={420} />
+            <Field label="Date" value="14.03.2026" width={230} />
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              marginTop: 26,
+              paddingTop: 16,
+              borderTop: `2px solid ${RULE}`,
+              gap: 26,
+            }}
+          >
+            <span
+              style={{
+                fontSize: 15,
+                letterSpacing: 2,
+                color: PENCIL,
+                textTransform: "uppercase",
+                width: 150,
+              }}
+            >
+              Investigations
+            </span>
+            <span
+              style={{
+                display: "flex",
+                background: brand.marker,
+                padding: "2px 8px",
+                fontSize: 22,
+              }}
+            >
+              Haemoglobin
+            </span>
+            <span style={{ fontSize: 22, fontWeight: 700 }}>9.2</span>
+            <span style={{ fontSize: 18, color: PENCIL }}>
+              file 01 | page 1 | row 2
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              marginTop: 18,
+              paddingTop: 16,
+              borderTop: `2px solid ${RULE}`,
+              gap: 26,
+            }}
+          >
+            <span
+              style={{
+                fontSize: 15,
+                letterSpacing: 2,
+                color: PENCIL,
+                textTransform: "uppercase",
+                width: 150,
+              }}
+            >
+              Rx
+            </span>
+            <span style={{ fontSize: 22 }}>Photograph every report, prescription and bill</span>
+            <span style={{ fontSize: 22, fontWeight: 700 }}>1-0-0</span>
           </div>
         </div>
       </div>
     </div>,
-    { ...size, fonts: fonts.length ? fonts : undefined },
+    { ...size, fonts },
   );
 }

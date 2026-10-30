@@ -3,6 +3,23 @@ import Link from "next/link";
 import { DrawnDoodle, DrawnSignature, Investigations, StampIn } from "@/components/landing/slip-live";
 import { cn } from "@/lib/utils";
 
+const GRAIN =
+  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.086 0 0 0 0 0.075 0 0 0 0 0.122 0 0 0 0.035 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>\")";
+
+function PunchHoles() {
+  return (
+    <>
+      {["top-[22%]", "top-[72%]"].map((at) => (
+        <span
+          key={at}
+          aria-hidden
+          className={`absolute left-3 z-10 size-3.5 rounded-full bg-drape shadow-[inset_0_1.5px_2px_rgba(22,19,31,0.35)] sm:left-4 ${at}`}
+        />
+      ))}
+    </>
+  );
+}
+
 const RX = [
   { line: "Photograph every report, prescription and bill", dose: "1-0-0", when: "as it comes" },
   { line: "Ask the folder in plain words", dose: "SOS", when: "whenever you need" },
@@ -71,6 +88,12 @@ export function OpdSlip() {
       />
 
       <article className="relative -rotate-[0.35deg] bg-paper [filter:var(--paper-drop)]">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 mix-blend-multiply"
+          style={{ backgroundImage: GRAIN }}
+        />
+        <PunchHoles />
         <Staple />
 
         <div className="flex items-center justify-between border-b-2 border-dashed border-ink/25 px-6 py-3 sm:px-10">
