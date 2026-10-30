@@ -70,6 +70,7 @@ UNITS = {
     "10^3/ul",
     "10^6/ul",
     "mm/hr",
+    "ml",
     "sec",
     "ratio",
 }
@@ -78,7 +79,7 @@ FURNITURE = re.compile(
     r"\b(page|report|patient|name|age|sex|ref|referred|date|sample|collected|"
     r"registered|printed|address|phone|email|lab|laboratory|pathologist|"
     r"signature|method|interpretation|comment|note|end of|test\s+name|"
-    r"result|units?|reference|range|bio\.?\s*ref|dr|md|tests?\s+done)\b",
+    r"results?|units?|reference|range|bio\.?\s*ref|dr|md|tests?\s+done)\b",
     re.IGNORECASE,
 )
 
@@ -165,6 +166,14 @@ FINDING_MIN_LETTERS = 2
 
 FINDING_RE = re.compile(r"^[A-Za-z][A-Za-z0-9 .,'()/+&-]*$")
 
+FORM_VALUE_RE = re.compile(r"^[A-Za-z0-9<>][A-Za-z0-9 .,'()/+&%<>-]*$")
+
+FORM_QUORUM = 3
+
+LABEL_MIN_LETTERS = 2
+
+HEADING_MAX_WORDS = 4
+
 UNREAD_MIN_LETTERS = 3
 
 UNREAD_CAP = 60
@@ -172,8 +181,15 @@ UNREAD_CAP = 60
 
 def propose(tokens: list[DetectedToken]) -> list[ProposedValue]:
     lines = [line for line in reading_lines(tokens) if is_flat(line)]
-    measured = _in_a_table([p for p in (_read_line(line) for line in lines) if p is not None])
-    return measured + _read_findings(lines, _columns(measured))
+    form = _form_columns(lines)
+    measured = _in_a_table(
+        [p for p in (_read_line(line) for line in lines) if p is not None], form
+    )
+    columns = _columns(measured)
+    for page, xs in form.items():
+        lane = columns.setdefault(page, [])
+        lane.extend(x for x in xs if all(abs(x - y) > COLUMN_TOLERANCE for y in lane))
+    return measured + _read_findings(lines, columns, form)
 
 
 def _columns(proposals: list[ProposedValue]) -> dict[int, list[float]]:
@@ -187,8 +203,55 @@ def _columns(proposals: list[ProposedValue]) -> dict[int, list[float]]:
     return found
 
 
+def _after_colon(words: list[tuple[str, Box]]) -> int | None:
+    if sum(w.count(":") for w, _ in words) != 1:
+        return None
+
+    for index, (word, _) in enumerate(words):
+        if ":" not in word:
+            continue
+        if index == 0 and word.rstrip("-") == ":":
+            return None
+        if not word.rstrip("-").endswith(":") or index + 1 >= len(words):
+            return None
+        return index + 1
+
+    return None
+
+
+def _form_columns(lines: list[list[DetectedToken]]) -> dict[int, list[float]]:
+    starts: dict[int, list[float]] = {}
+
+    for line in lines:
+        words = _words(line)
+        at = _after_colon(words)
+        if at is None:
+            continue
+        label = " ".join(w for w, _ in words[:at]).strip(" :.-")
+        if is_furniture(label):
+            continue
+        starts.setdefault(line[0].page_index, []).append(words[at][1].x)
+
+    found: dict[int, list[float]] = {}
+    for page, xs in starts.items():
+        for x in xs:
+            if sum(1 for other in xs if abs(other - x) <= COLUMN_TOLERANCE) < FORM_QUORUM:
+                continue
+            lane = found.setdefault(page, [])
+            if all(abs(x - y) > COLUMN_TOLERANCE for y in lane):
+                lane.append(x)
+
+    return found
+
+
+def _on(columns: dict[int, list[float]], page: int, x: float) -> bool:
+    return any(abs(x - y) <= COLUMN_TOLERANCE for y in columns.get(page, []))
+
+
 def _read_findings(
-    lines: list[list[DetectedToken]], columns: dict[int, list[float]]
+    lines: list[list[DetectedToken]],
+    columns: dict[int, list[float]],
+    form: dict[int, list[float]],
 ) -> list[ProposedValue]:
     findings: list[ProposedValue] = []
 
@@ -222,14 +285,15 @@ def _read_findings(
             continue
 
         label = " ".join(w for w, _ in words[:at]).strip(" :.-")
-        if len(re.sub(r"[^A-Za-z]", "", label)) < 3:
+        if len(re.sub(r"[^A-Za-z]", "", label)) < LABEL_MIN_LETTERS:
             continue
         if is_classification(label):
             continue
 
         run = _run_from(words, at)
         value = " ".join(w for w, _ in run)
-        if not FINDING_RE.match(value) or len(run) > FINDING_MAX_WORDS:
+        pattern = FORM_VALUE_RE if _on(form, page, words[at][1].x) else FINDING_RE
+        if not pattern.match(value) or len(run) > FINDING_MAX_WORDS:
             continue
         if len(re.sub(r"[^A-Za-z]", "", value)) < FINDING_MIN_LETTERS:
             continue
@@ -270,7 +334,9 @@ def _run_from(words: list[tuple[str, Box]], at: int) -> list[tuple[str, Box]]:
     return run
 
 
-def _in_a_table(proposals: list[ProposedValue]) -> list[ProposedValue]:
+def _in_a_table(
+    proposals: list[ProposedValue], form: dict[int, list[float]]
+) -> list[ProposedValue]:
     by_page: dict[int, list[ProposedValue]] = {}
     for proposal in proposals:
         by_page.setdefault(proposal.page_index, []).append(proposal)
@@ -280,6 +346,9 @@ def _in_a_table(proposals: list[ProposedValue]) -> list[ProposedValue]:
         reach = _line_pitch(on_page) * COLUMN_REACH_LINES
         for proposal in on_page:
             if proposal.unit_verbatim or proposal.range_verbatim:
+                admitted.add(id(proposal))
+                continue
+            if _on(form, proposal.page_index, proposal.value_box.x):
                 admitted.add(id(proposal))
                 continue
             if _neighbours_in_column(proposal, on_page, reach) >= COLUMN_QUORUM:
@@ -316,7 +385,7 @@ def _read_line(line: list[DetectedToken]) -> ProposedValue | None:
         return None
 
     label = " ".join(w for w, _ in _label(words[:value_at])).strip(" :.-")
-    if len(re.sub(r"[^A-Za-z]", "", label)) < 3:
+    if len(re.sub(r"[^A-Za-z]", "", label)) < LABEL_MIN_LETTERS:
         return None
     if FURNITURE.search(label) or is_classification(label):
         return None
@@ -382,7 +451,7 @@ def _first_measurement(words: list[tuple[str, Box]]) -> int | None:
 
 def _unit(tail: list[tuple[str, Box]]) -> str:
     for word, _ in tail:
-        if word.lower() in UNITS:
+        if word.lower().rstrip(".") in UNITS:
             return word
     return ""
 
@@ -426,6 +495,15 @@ def read_values(
     return admitted, refused, unread_lines(tokens, admitted)
 
 
+def _is_heading(words: list[tuple[str, Box]]) -> bool:
+    text = " ".join(w for w, _ in words)
+    if len(words) > HEADING_MAX_WORDS or ":" in text or any(c.isdigit() for c in text):
+        return False
+    if not text.isupper():
+        return False
+    return all(b.x - a.x1 < COLUMN_GUTTER for (_, a), (_, b) in itertools.pairwise(words))
+
+
 def unread_lines(tokens: list[DetectedToken], admitted: list[ReadValue]) -> list[UnreadLine]:
     claimed = {i for value in admitted for i in value.anchor.token_ids}
     body_starts: dict[int, float] = {}
@@ -450,7 +528,7 @@ def unread_lines(tokens: list[DetectedToken], admitted: list[ReadValue]) -> list
         text = " ".join(w for w, _ in words)
         if len(re.sub(r"[^A-Za-z]", "", text)) < UNREAD_MIN_LETTERS:
             continue
-        if is_furniture(text):
+        if is_furniture(text) or _is_heading(words):
             continue
 
         box = line[0].box

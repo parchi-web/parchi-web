@@ -89,7 +89,7 @@ def _day_and_month(a: int, b: int) -> tuple[int, int, bool] | None:
         return a, b, False
     if b > 12:
         return b, a, False
-    return a, b, True
+    return a, b, a != b
 
 
 def _build(day: int, month: int, year: int | None) -> dt.date | None:
@@ -123,6 +123,13 @@ def _through_clock(text: str, end: int) -> int:
         return end
     clock = CLOCK.match(text, end)
     return clock.end() if clock else end
+
+
+def _label(before: str) -> str:
+    _, colon, tail = before.rpartition(":")
+    if colon and tail.strip(" .-|"):
+        return ""
+    return before.strip(" :.-|")
 
 
 def propose(tokens: list[DetectedToken]) -> list[ProposedDate]:
@@ -166,7 +173,7 @@ def propose(tokens: list[DetectedToken]) -> list[ProposedDate]:
                 proposals.append(
                     ProposedDate(
                         text_verbatim=haystack.text[start:end].strip(),
-                        label_verbatim=haystack.text[after:start].strip(" :.-|"),
+                        label_verbatim=_label(haystack.text[after:start]),
                         on=on,
                         ambiguous=ambiguous,
                         page_index=line[0].page_index,

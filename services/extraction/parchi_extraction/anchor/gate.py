@@ -36,6 +36,12 @@ class Rejected:
 Outcome = Anchored | Rejected
 
 
+def _centre_within(box: Box, region: Box) -> bool:
+    cx = box.x + box.w / 2
+    cy = box.y + box.h / 2
+    return region.x <= cx <= region.x1 and region.y <= cy <= region.y1
+
+
 def anchor_value(
     value_verbatim: str,
     page_index: int,
@@ -66,8 +72,12 @@ def anchor_value(
             f"no detected ink inside the region claimed on page {page_index}",
         )
 
-    haystack = Haystack.build(inside)
-    span = haystack.find(needle)
+    centred = [t for t in inside if _centre_within(t.box, claimed)]
+    haystack = Haystack.build(centred) if centred else None
+    span = haystack.find(needle) if haystack else None
+    if span is None:
+        haystack = Haystack.build(inside)
+        span = haystack.find(needle)
     if span is None:
         return Rejected(
             Refusal.NOT_FOUND_IN_INK,

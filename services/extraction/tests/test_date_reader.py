@@ -45,12 +45,22 @@ def test_a_month_past_the_twelfth_is_read_as_written() -> None:
 
 
 def test_an_undecidable_order_says_so_rather_than_resolving_quietly() -> None:
-    found = read([(60, "Date : 07/07/2023")])
-    assert [d.on for d in found] == [dt.date(2023, 7, 7)]
+    found = read([(60, "Date : 07/08/2023")])
+    assert [d.on for d in found] == [dt.date(2023, 8, 7)]
     assert found[0].ambiguous
 
     settled = read([(60, "Date : 20/07/2023")])
     assert not settled[0].ambiguous
+
+
+def test_a_day_equal_to_its_month_reads_the_same_either_way() -> None:
+    found = read([(60, "Date : 11/11/2025")])
+    assert not found[0].ambiguous
+
+
+def test_a_colon_that_labels_something_else_does_not_label_the_date() -> None:
+    found = read([(60, "User ID : PB1 11/11/2025 19:49")])
+    assert found[0].label_verbatim == ""
 
 
 def test_a_named_month_is_read_in_either_order() -> None:

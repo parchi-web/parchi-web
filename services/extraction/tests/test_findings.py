@@ -120,3 +120,68 @@ def test_a_heading_that_crosses_the_column_is_not_a_finding() -> None:
 def test_a_remark_is_declared_rather_than_split() -> None:
     assert not any("Trophozoites" in name for name in readings())
     assert any("Plasmodium" in line for line in unread())
+
+
+URINE = [
+    (60, "BOMBAY HOSPITAL TRUST"),
+    (300, "Tel : 22067676"),
+    (40, "Date"),
+    (90, ": 11/11/2025"),
+    (40, "User ID"),
+    (90, ": PB1 11/11/2025 19:49"),
+    (60, "PHYSICAL EXAMINATION"),
+    (230, "RESULTS"),
+    (60, "QUANTITY"),
+    (140, ":"),
+    (230, "60"),
+    (280, "ml."),
+    (60, "pH"),
+    (120, ":"),
+    (230, "6.0"),
+    (60, "SP.GRAVITY"),
+    (140, ":"),
+    (230, "1.020"),
+    (60, "CHEMICAL EXAMINATION"),
+    (60, "ALBUMIN"),
+    (140, ":"),
+    (230, "Absent"),
+    (60, "SUGAR"),
+    (140, ":"),
+    (230, "Absent"),
+    (60, "KETONE BODIES"),
+    (150, ":"),
+    (230, "Absent"),
+    (60, "PUS CELLS"),
+    (140, ":"),
+    (230, "0-1/High Power Field"),
+    (60, "EPITHELIAL CELLS"),
+    (230, "Occasional Squamous"),
+]
+
+
+def test_a_name_colon_result_form_is_read_without_ranges() -> None:
+    found = readings(URINE)
+    assert found["QUANTITY"] == "60"
+    assert found["pH"] == "6.0"
+    assert found["SP.GRAVITY"] == "1.020"
+    assert found["ALBUMIN"] == "Absent"
+    assert found["PUS CELLS"] == "0-1/High Power Field"
+    assert found["EPITHELIAL CELLS"] == "Occasional Squamous"
+
+
+def test_a_header_with_a_colon_is_not_a_form_reading() -> None:
+    found = readings(URINE)
+    assert "Tel" not in found
+    assert "User ID" not in found
+    assert "PHYSICAL EXAMINATION" not in found
+
+
+def test_a_word_repeated_down_the_form_anchors_to_its_own_row() -> None:
+    values, _, lines = read(URINE)
+    rows_by_name = {v.analyte_verbatim: v.anchor.box.y for v in values}
+    assert rows_by_name["ALBUMIN"] < rows_by_name["SUGAR"] < rows_by_name["KETONE BODIES"]
+    assert not any("Absent" in line for line in (line.text for line in lines))
+
+
+def test_a_section_heading_is_not_declared_as_a_missed_reading() -> None:
+    assert "CHEMICAL EXAMINATION" not in unread(URINE)
