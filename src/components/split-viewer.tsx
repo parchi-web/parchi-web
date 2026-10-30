@@ -190,6 +190,7 @@ function Sorted({
   doctor,
   quality,
   reasons,
+  flagged,
 }: {
   kind: string | null;
   cues: string[];
@@ -197,6 +198,7 @@ function Sorted({
   doctor: string;
   quality: string | null;
   reasons: string[];
+  flagged: number;
 }) {
   if (!kind) return null;
   return (
@@ -206,7 +208,11 @@ function Sorted({
           {KIND_LABEL[kind] ?? "Document"}
           {facility ? <span className="text-muted-foreground"> | {facility}</span> : null}
         </span>
-        {quality && (
+        {flagged > 0 ? (
+          <span className="shrink-0 rounded-[2px] bg-flag/10 px-1.5 py-0.5 text-[0.5625rem] tracking-[0.1em] text-flag uppercase">
+            {flagged} marked wrong
+          </span>
+        ) : quality ? (
           <span
             className={cn(
               "shrink-0 rounded-[2px] px-1.5 py-0.5 text-[0.5625rem] tracking-[0.1em] uppercase",
@@ -219,7 +225,7 @@ function Sorted({
           >
             {GRADE_LABEL[quality]}
           </span>
-        )}
+        ) : null}
       </div>
       {doctor && <span className="text-[0.75rem] text-muted-foreground">{doctor}</span>}
       {cues.length > 0 && (
@@ -261,7 +267,13 @@ function Coverage({
   };
   observedOn: string | null;
   ambiguous: boolean;
-  sorted: { kind: string | null; cues: string[]; facility: string; doctor: string };
+  sorted: {
+    kind: string | null;
+    cues: string[];
+    facility: string;
+    doctor: string;
+    flagged: number;
+  };
 }) {
   const disagreements = Array.isArray(report.disagreements)
     ? (report.disagreements as string[])
@@ -391,6 +403,7 @@ export function SplitViewer({ documentId, status }: { documentId: string; status
         queryKey: trpc.documents.extraction.queryKey({ documentId }),
       }),
       queryClient.invalidateQueries({ queryKey: trpc.documents.correctionRate.queryKey() }),
+      queryClient.invalidateQueries({ queryKey: trpc.documents.list.queryKey() }),
     ]);
   }
 
@@ -572,6 +585,7 @@ export function SplitViewer({ documentId, status }: { documentId: string; status
                   cues: extraction.data?.kindCues ?? [],
                   facility: extraction.data?.facility ?? "",
                   doctor: extraction.data?.doctor ?? "",
+                  flagged: faulted,
                 }}
               />
             </div>

@@ -163,7 +163,7 @@ export const appRouter = router({
         let q = ctx.supabase
           .from("documents")
           .select(
-            "id, subject_id, status, input_class, kind, facility_verbatim, doctor_verbatim, observed_on, page_count, byte_size, content_type, rejected_reason, admitted_at, created_at, document_extractions(quality)",
+            "id, subject_id, status, input_class, kind, facility_verbatim, doctor_verbatim, observed_on, page_count, byte_size, content_type, rejected_reason, admitted_at, created_at, document_extractions(quality), value_reviews(verdict)",
           )
           .order("created_at", { ascending: false });
         if (input?.subjectId) q = q.eq("subject_id", input.subjectId);

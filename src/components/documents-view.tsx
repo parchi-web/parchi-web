@@ -81,6 +81,19 @@ function gradeOf(row: { document_extractions: unknown }): Grade | null {
   return one?.quality ?? null;
 }
 
+function flaggedOf(row: { value_reviews: unknown }): number {
+  const reviews = (row.value_reviews ?? []) as { verdict: string }[];
+  return reviews.filter((r) => r.verdict !== "correct").length;
+}
+
+function FlaggedPill({ count }: { count: number }) {
+  return (
+    <span className="rounded-[2px] bg-flag/10 px-1.5 py-0.5 text-[0.5625rem] tracking-[0.1em] text-flag uppercase">
+      {count} marked wrong
+    </span>
+  );
+}
+
 function GradePill({ grade }: { grade: Grade }) {
   return (
     <span
@@ -170,7 +183,7 @@ export function DocumentsView() {
             </h1>
             <p className="max-w-xl text-[0.8125rem] leading-relaxed text-muted-foreground">
               Every report, prescription and bill. The original is stored
-              untouched and every correction sits alongside it.
+              untouched, and every reading you check stays tied to its page.
             </p>
           </div>
           <UploadButton />
@@ -263,7 +276,7 @@ export function DocumentsView() {
                       className="inline-block max-w-full truncate align-middle text-[0.8125rem] underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
                     >
                       {d.kind ? KIND_LABEL[d.kind as Kind] : "Document"}
-                      {d.facility_verbatim ? ` · ${d.facility_verbatim}` : ""}
+                      {d.facility_verbatim ? ` | ${d.facility_verbatim}` : ""}
                     </Link>
                     <p className="truncate text-[0.6875rem] text-muted-foreground">
                       {[
@@ -284,7 +297,9 @@ export function DocumentsView() {
                         .join(" | ")}
                     </p>
                   </div>
-                  {gradeOf(d) ? (
+                  {flaggedOf(d) > 0 ? (
+                    <FlaggedPill count={flaggedOf(d)} />
+                  ) : gradeOf(d) ? (
                     <GradePill grade={gradeOf(d) as Grade} />
                   ) : (
                     <StatusPill status={d.status as Status} />
