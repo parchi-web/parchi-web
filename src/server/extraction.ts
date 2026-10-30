@@ -25,6 +25,11 @@ export type ExtractedValue = {
 export type ExtractionResult = {
   engineVersion: string;
   inputClass: "native_text" | "scan" | "photo";
+  kind: "lab_report" | "prescription" | "bill" | "pharmacy_bill" | "unsure";
+  kindCues: string[];
+  facility: string;
+  doctor: string;
+  quality: { grade: "clear" | "check" | "unread"; reasons: string[] };
   pages: {
     pageIndex: number;
     renderedWidth: number;
@@ -83,7 +88,7 @@ export async function extract(
   try {
     response = await fetch(new URL("/extract", base), {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: serviceHeaders(token),
       body: form,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -133,7 +138,7 @@ export async function renderPage(
   try {
     response = await fetch(new URL("/page", base), {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: serviceHeaders(token),
       body: form,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -147,6 +152,13 @@ export async function renderPage(
   }
 
   return response.arrayBuffer();
+}
+
+function serviceHeaders(token: string): Record<string, string> {
+  const gateway = process.env.EXTRACTION_GATEWAY_TOKEN;
+  return gateway
+    ? { Authorization: `Bearer ${gateway}`, "X-Parchi-Token": token }
+    : { Authorization: `Bearer ${token}` };
 }
 
 async function readDetail(response: Response): Promise<string | null> {

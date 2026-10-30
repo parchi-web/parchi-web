@@ -109,12 +109,15 @@ class ExtractOut(BaseModel):
 app = FastAPI(title="parchi-extraction", version=ENGINE_VERSION, docs_url=None, redoc_url=None)
 
 
-def require_token(authorization: Annotated[str | None, Header()] = None) -> None:
+def require_token(
+    authorization: Annotated[str | None, Header()] = None,
+    x_parchi_token: Annotated[str | None, Header()] = None,
+) -> None:
     expected = os.environ.get("EXTRACTION_SERVICE_TOKEN", "")
     if not expected:
         raise HTTPException(503, "extraction service has no token configured")
 
-    supplied = (authorization or "").removeprefix("Bearer ").strip()
+    supplied = (x_parchi_token or (authorization or "").removeprefix("Bearer ")).strip()
     if not supplied or not hmac.compare_digest(supplied, expected):
         raise HTTPException(401, "unauthorised")
 

@@ -51,6 +51,22 @@ def post(
 
 
 class TestAuth:
+    def test_the_token_can_ride_its_own_header_behind_a_gateway(self, client: TestClient) -> None:
+        response = client.post(
+            "/extract",
+            files={"file": ("report.pdf", report_bytes(), "application/pdf")},
+            headers={"Authorization": "Bearer gateway-token", "X-Parchi-Token": TOKEN},
+        )
+        assert response.status_code == 200
+
+    def test_a_wrong_token_in_its_own_header_is_refused(self, client: TestClient) -> None:
+        response = client.post(
+            "/extract",
+            files={"file": ("report.pdf", report_bytes(), "application/pdf")},
+            headers={"Authorization": f"Bearer {TOKEN}", "X-Parchi-Token": "wrong"},
+        )
+        assert response.status_code == 401
+
     def test_a_request_with_no_token_is_refused(self, client: TestClient) -> None:
         assert post(client, report_bytes(), token=None).status_code == 401
 
