@@ -20,7 +20,7 @@ export default async function DashboardLayout({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <SidebarProvider className="bg-background">
+      <SidebarProvider className="h-svh overflow-hidden bg-background">
         <AppSidebar
           name={account.displayName ?? "Account"}
           email={account.email}
