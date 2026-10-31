@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -5,14 +6,74 @@ import { protectedProcedure, router } from "@/server/trpc";
 import { decryptName, encryptName, nameHash } from "@/server/crypto";
 import { MAX_BYTES, isAccepted, measure } from "@/server/intake";
 import type { Coverage, Summary, Trends } from "@/server/coverage";
-import { answerQuestion, type AskResult } from "@/server/ask-record";
+import { fitEarlier } from "@/server/ask-ai";
+import { answerQuestion, answerWithoutRecords, type AskResult } from "@/server/ask-record";
 import {
   ExtractionUnavailable,
   extract,
   type ExtractionResult,
 } from "@/server/extraction";
 
-const EARLIER_TURNS = 4;
+const askInput = z.object({
+  subjectId: z.string().uuid(),
+  chatId: z.string().uuid().nullable().default(null),
+  question: z.string().trim().min(1).max(500),
+});
+
+async function earlierTurns(db: SupabaseClient, chatId: string | null) {
+  if (!chatId) return [];
+  const { data } = await db
+    .from("ask_turns")
+    .select("question, result")
+    .eq("chat_id", chatId)
+    .order("created_at", { ascending: false })
+    .limit(EARLIER_TURNS);
+  return fitEarlier(
+    [...(data ?? [])].reverse().map((row) => {
+      const past = row.result as AskResult;
+      return {
+        question: row.question as string,
+        answer: past.source === "ai" ? [past.headline, past.general].filter(Boolean).join(" ") : "",
+        quotesRecords: past.citations.length > 0,
+      };
+    }),
+  );
+}
+
+async function aiConsentGiven(db: SupabaseClient, userId: string) {
+  const { data } = await db.from("profiles").select("ai_consent_at").eq("id", userId).maybeSingle();
+  return Boolean(data?.ai_consent_at);
+}
+
+async function saveTurn(
+  db: SupabaseClient,
+  userId: string,
+  input: { subjectId: string; chatId: string | null; question: string },
+  result: AskResult,
+) {
+  let chatId = input.chatId;
+  if (!chatId) {
+    const { data } = await db
+      .from("ask_chats")
+      .insert({ subject_id: input.subjectId, profile_id: userId, title: input.question.slice(0, 80) })
+      .select("id")
+      .maybeSingle();
+    chatId = (data?.id as string | undefined) ?? null;
+  }
+  if (!chatId) return null;
+
+  const { error } = await db.from("ask_turns").insert({
+    chat_id: chatId,
+    question: input.question,
+    result,
+    document_ids: [...new Set(result.citations.map((c) => c.documentId))],
+  });
+  if (error) console.warn("ask: turn not saved");
+  await db.from("ask_chats").update({ updated_at: new Date().toISOString() }).eq("id", chatId);
+  return chatId;
+}
+
+const EARLIER_TURNS = 40;
 
 const RECENT_CHATS = 30;
 
@@ -54,6 +115,27 @@ export const appRouter = router({
       if (error) fail(error.message);
       return data;
     }),
+
+    aiConsent: protectedProcedure.query(async ({ ctx }) => {
+      const { data, error } = await ctx.supabase
+        .from("profiles")
+        .select("ai_consent_at")
+        .eq("id", ctx.user.id)
+        .maybeSingle();
+      if (error) return { given: false };
+      return { given: Boolean(data?.ai_consent_at) };
+    }),
+
+    setAiConsent: protectedProcedure
+      .input(z.object({ given: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const { error } = await ctx.supabase
+          .from("profiles")
+          .update({ ai_consent_at: input.given ? new Date().toISOString() : null })
+          .eq("id", ctx.user.id);
+        if (error) fail(error.message);
+        return { given: input.given };
+      }),
 
     completeOnboarding: protectedProcedure
       .input(z.object({ displayName: z.string().trim().min(1).max(80) }))
@@ -200,68 +282,31 @@ export const appRouter = router({
         return data as Summary;
       }),
 
-    ask: protectedProcedure
-      .input(
-        z.object({
-          subjectId: z.string().uuid(),
-          chatId: z.string().uuid().nullable().default(null),
-          question: z.string().trim().min(1).max(500),
-        }),
-      )
+    askFirst: protectedProcedure
+      .input(askInput)
       .mutation(async ({ ctx, input }) => {
-        let chatId = input.chatId;
-        const earlier: { question: string; answer: string }[] = [];
+        const earlier = await earlierTurns(ctx.supabase, input.chatId);
+        const given = await aiConsentGiven(ctx.supabase, ctx.user.id);
+        const result = await answerWithoutRecords(input.question, earlier, given);
+        if (!result) return { needsRecords: true as const };
+        const chatId = await saveTurn(ctx.supabase, ctx.user.id, input, result);
+        return { needsRecords: false as const, chatId, result };
+      }),
 
-        if (chatId) {
-          const { data } = await ctx.supabase
-            .from("ask_turns")
-            .select("question, result")
-            .eq("chat_id", chatId)
-            .order("created_at", { ascending: false })
-            .limit(EARLIER_TURNS);
-          for (const row of [...(data ?? [])].reverse()) {
-            const past = row.result as AskResult;
-            earlier.push({
-              question: row.question as string,
-              answer: past.source === "ai" ? past.headline : "",
-            });
-          }
-        }
+    ask: protectedProcedure
+      .input(askInput)
+      .mutation(async ({ ctx, input }) => {
+        const earlier = await earlierTurns(ctx.supabase, input.chatId);
+        const given = await aiConsentGiven(ctx.supabase, ctx.user.id);
 
         let result: AskResult;
         try {
-          result = await answerQuestion(ctx.supabase, input.subjectId, input.question, earlier);
+          result = await answerQuestion(ctx.supabase, input.subjectId, input.question, earlier, given);
         } catch (err) {
           fail(err instanceof Error ? err.message : "That could not be searched.");
         }
 
-        if (!chatId) {
-          const { data } = await ctx.supabase
-            .from("ask_chats")
-            .insert({
-              subject_id: input.subjectId,
-              profile_id: ctx.user.id,
-              title: input.question.slice(0, 80),
-            })
-            .select("id")
-            .maybeSingle();
-          chatId = (data?.id as string | undefined) ?? null;
-        }
-
-        if (chatId) {
-          const { error } = await ctx.supabase.from("ask_turns").insert({
-            chat_id: chatId,
-            question: input.question,
-            result,
-            document_ids: [...new Set(result.citations.map((c) => c.documentId))],
-          });
-          if (error) console.warn("ask: turn not saved");
-          await ctx.supabase
-            .from("ask_chats")
-            .update({ updated_at: new Date().toISOString() })
-            .eq("id", chatId);
-        }
-
+        const chatId = await saveTurn(ctx.supabase, ctx.user.id, input, result);
         return { chatId, result };
       }),
 

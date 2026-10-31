@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, ArrowUp01Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 
@@ -20,7 +20,13 @@ const SUGGESTIONS = [
   "What does HbA1c measure?",
 ];
 
-type Turn = { id: number | string; question: string; result: AskResult | null; failed: boolean };
+type Turn = {
+  id: number | string;
+  question: string;
+  result: AskResult | null;
+  failed: boolean;
+  searching?: boolean;
+};
 
 function day(on: string | null) {
   if (!on) return "undated";
@@ -77,12 +83,24 @@ function Sources({ result }: { result: AskResult }) {
 function Answer({ result }: { result: AskResult }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[0.9375rem] leading-[1.7]">{result.headline}</p>
+      {result.headline && <p className="text-[0.9375rem] leading-[1.7]">{result.headline}</p>}
       {result.general && (
         <p className="text-[0.9375rem] leading-[1.7]">
           {result.general}{" "}
           <span className="text-muted-foreground">(General information, not from your records.)</span>
         </p>
+      )}
+      {(result.questions ?? []).length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="text-[0.8125rem] font-medium">Questions for your doctor</p>
+          <ul className="flex flex-col gap-0.5">
+            {(result.questions ?? []).map((q) => (
+              <li key={q} className="text-[0.9375rem] leading-relaxed">
+                {q}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <Sources result={result} />
       {result.notes.map((n) => (
@@ -97,6 +115,73 @@ function Answer({ result }: { result: AskResult }) {
         </p>
       )}
     </div>
+  );
+}
+
+function AiChoice() {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const consent = useQuery(trpc.profile.aiConsent.queryOptions());
+  const change = useMutation(trpc.profile.setAiConsent.mutationOptions());
+  const [dismissed, setDismissed] = useState(false);
+
+  async function set(given: boolean) {
+    await change.mutateAsync({ given });
+    await queryClient.invalidateQueries({ queryKey: trpc.profile.aiConsent.queryKey() });
+  }
+
+  if (consent.isLoading) return null;
+
+  if (consent.data?.given) {
+    return (
+      <button
+        type="button"
+        onClick={() => void set(false)}
+        className="underline underline-offset-4 transition-colors hover:text-foreground"
+      >
+        Turn off AI answers
+      </button>
+    );
+  }
+
+  if (dismissed) {
+    return (
+      <button
+        type="button"
+        onClick={() => setDismissed(false)}
+        className="underline underline-offset-4 transition-colors hover:text-foreground"
+      >
+        Turn on AI answers
+      </button>
+    );
+  }
+
+  return (
+    <span className="flex flex-col gap-2 rounded-lg border bg-card p-3 text-left text-[0.8125rem] leading-relaxed text-foreground">
+      <span>
+        Want fuller answers in simple words? Your question, test names, values and dates would
+        go to Groq, an AI company in the US. Your name, hospital and doctor are left out, unless
+        you type them in a question. Groq&apos;s terms do not let it train on this. You can turn
+        this off any time.
+      </span>
+      <span className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={change.isPending}
+          onClick={() => void set(true)}
+          className="rounded-lg bg-ink px-3 py-1.5 text-[0.8125rem] text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          Turn on AI answers
+        </button>
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          className="rounded-lg px-3 py-1.5 text-[0.8125rem] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Keep plain search
+        </button>
+      </span>
+    </span>
   );
 }
 
@@ -188,7 +273,9 @@ export function AskView({
   const [currentChat, setCurrentChat] = useState(chatId);
   const trpc = useTRPC();
   const { open } = useSheet();
+  const thinking = useMutation(trpc.documents.askFirst.mutationOptions());
   const asking = useMutation(trpc.documents.ask.mutationOptions());
+  const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<Turn[]>(() => saved.map((t) => ({ ...t, failed: false })));
   const scroller = useRef<HTMLDivElement>(null);
@@ -200,16 +287,20 @@ export function AskView({
 
   async function send(text: string) {
     const question = text.trim();
-    if (!question || !subjectId || asking.isPending) return;
+    if (!question || !subjectId || busy) return;
     const id = Date.now();
     setDraft("");
     setTurns((all) => [...all, { id, question, result: null, failed: false }]);
+    setBusy(true);
     try {
-      const { chatId: savedAs, result } = await asking.mutateAsync({
-        subjectId,
-        chatId: currentChat,
-        question,
-      });
+      const input = { subjectId, chatId: currentChat, question };
+      const first = await thinking.mutateAsync(input);
+      if (first.needsRecords) {
+        setTurns((all) => all.map((t) => (t.id === id ? { ...t, searching: true } : t)));
+      }
+      const { chatId: savedAs, result } = first.needsRecords
+        ? await asking.mutateAsync(input)
+        : first;
       setTurns((all) => all.map((t) => (t.id === id ? { ...t, result } : t)));
       if (savedAs && savedAs !== currentChat) {
         setCurrentChat(savedAs);
@@ -218,6 +309,8 @@ export function AskView({
       void queryClient.invalidateQueries({ queryKey: trpc.chats.list.queryKey() });
     } catch {
       setTurns((all) => all.map((t) => (t.id === id ? { ...t, failed: true } : t)));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -227,7 +320,7 @@ export function AskView({
       onChange={setDraft}
       onSend={() => void send(draft)}
       onAdd={() => open("document-upload")}
-      busy={asking.isPending}
+      busy={busy}
       disabled={!subjectId}
       autoFocus={autoFocus}
     />
@@ -244,6 +337,9 @@ export function AskView({
             </h1>
           </div>
           {composer(true)}
+          <div className="text-center text-[0.6875rem] text-muted-foreground">
+            <AiChoice />
+          </div>
           <div className="flex flex-wrap justify-center gap-2">
             {SUGGESTIONS.map((s) => (
               <button
@@ -295,7 +391,9 @@ export function AskView({
                       That could not be searched. Try again.
                     </p>
                   ) : (
-                    <p className="text-[0.9375rem] text-muted-foreground">Reading your papers</p>
+                    <p className="text-[0.9375rem] text-muted-foreground">
+                      {t.searching ? "Searching your papers" : "Thinking"}
+                    </p>
                   )}
                 </div>
               </div>
@@ -310,6 +408,9 @@ export function AskView({
           <p className="pt-2 text-center text-[0.6875rem] text-muted-foreground">
             Parchi answers from your papers. What a result means is for your doctor.
           </p>
+          <div className="pt-1 text-center text-[0.6875rem] text-muted-foreground">
+            <AiChoice />
+          </div>
         </div>
       </div>
     </div>

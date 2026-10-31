@@ -278,8 +278,24 @@ const URGENT_BODY =
 const URGENT_MIND =
   /\b(suicid\w*|kill myself|end my life|want to die|self.?harm|hurt myself)\b/;
 
+const HEALTH_WORDS =
+  /\b(health|healthy|report|reports|result|results|body|sehat|tabiyat|tabyat|checkup|check up|blood work|how am i|hows? my|how is my|kaisi|kaisa|samjhao)\b/;
+
+export function asksAboutHealth(question: string) {
+  return HEALTH_WORDS.test(question.toLowerCase());
+}
+
+const FRIGHTENED = /\b(am i dying|am i going to die|will i die|going to die|gonna die)\b/;
+
 export function urgentAnswer(question: string): AskAnswer | null {
   const asked = question.toLowerCase();
+  if (FRIGHTENED.test(asked)) {
+    return answer(
+      "That sounds really frightening, and I am sorry you are feeling this. I cannot answer that from papers, only a doctor can. If you feel unwell right now, please call 112 or go to the nearest hospital. If you just want to understand your reports, I can go through them with you.",
+      [],
+      [],
+    );
+  }
   if (URGENT_MIND.test(asked)) {
     return answer(
       "I am only a records organiser and this needs a real person. Please call Tele-MANAS on 14416, free and open all day, or 112 if you are in danger right now. Please also tell someone near you.",
@@ -477,6 +493,10 @@ export function ask(question: string, record: AskRecord, today = new Date()): As
     return answer(`${docs.length} ${docs.length === 1 ? kind.plural.replace(/s$/, "") : kind.plural}${during}, newest first.`, docs.map(documentCitation), notes);
   }
 
-  const about = meaningful.join(" ") || question.trim();
-  return answer(`Your records do not have anything on "${about}".`, [], notes, false);
+  return answer(
+    "Your records do not have anything on that. Try asking about a test, a report or a date.",
+    [],
+    notes,
+    false,
+  );
 }

@@ -3,15 +3,41 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { AskAnswer, AskRecord } from "@/server/ask";
-import { ask, documentCitation, lineCitation, readingCitation, urgentAnswer } from "@/server/ask";
-import { SYSTEM_PROMPT, buildEvidence, checkReply, parseReply } from "@/server/ask-ai";
+import {
+  ask,
+  asksAboutHealth,
+  documentCitation,
+  lineCitation,
+  readingCitation,
+  urgentAnswer,
+} from "@/server/ask";
+import {
+  ROUTE_PROMPT,
+  SYSTEM_PROMPT,
+  buildEvidence,
+  checkReply,
+  checkRoute,
+  factSummary,
+  parseReply,
+  parseRoute,
+} from "@/server/ask-ai";
 
 const PAGE = 1000;
 const TIMEOUT_MS = 20_000;
+const MAX_WAIT_SECONDS = 12;
+const REFUSED_HEADLINE =
+  "I cannot advise on that, it is one for your doctor. I can go through what your reports say or explain any medical term.";
+
+const BUSY_NOTE =
+  "The AI is busy right now, so this is a plain search of your papers. Ask again in a minute for a fuller answer.";
 const GROQ = "https://api.groq.com/openai/v1";
 const DEFAULT_MODEL = "openai/gpt-oss-120b";
 
-export type AskResult = AskAnswer & { general: string; source: "ai" | "search" };
+export type AskResult = AskAnswer & {
+  general: string;
+  questions?: string[];
+  source: "ai" | "search";
+};
 
 async function everyRow<T>(
   fetchPage: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
@@ -148,17 +174,22 @@ export async function loadRecord(db: SupabaseClient, subjectId: string): Promise
   };
 }
 
-export type EarlierTurn = { question: string; answer: string };
+export type EarlierTurn = { question: string; answer: string; quotesRecords?: boolean };
+
+type ModelOutcome = { raw: string | null; busy: boolean };
 
 async function callModel(
   question: string,
   payload: string,
   earlier: EarlierTurn[],
-): Promise<string | null> {
+  rejectedBecause?: string,
+  system = SYSTEM_PROMPT,
+): Promise<ModelOutcome> {
   const key = process.env.AI_API_KEY;
-  if (!key) return null;
-  try {
-    const response = await fetch(`${process.env.AI_BASE_URL ?? GROQ}/chat/completions`, {
+  if (!key) return { raw: null, busy: false };
+
+  const request = () =>
+    fetch(`${process.env.AI_BASE_URL ?? GROQ}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -166,22 +197,72 @@ async function callModel(
         temperature: 0,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: JSON.stringify({ earlier, question, evidence: JSON.parse(payload) }) },
+          { role: "system", content: system },
+          { role: "user", content: JSON.stringify({
+            earlier: earlier.map(({ question: q, answer }) => ({ question: q, answer })),
+            question,
+            rejectedBecause,
+            evidence: JSON.parse(payload),
+          }) },
         ],
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+
+  try {
+    let response = await request();
+    if (response.status === 429) {
+      const wait = Number(response.headers.get("retry-after") ?? 0);
+      if (wait > 0 && wait <= MAX_WAIT_SECONDS) {
+        await new Promise((done) => setTimeout(done, wait * 1000));
+        response = await request();
+      }
+    }
+    if (response.status === 429) {
+      console.warn("ask: model rate limited");
+      return { raw: null, busy: true };
+    }
     if (!response.ok) {
       console.warn("ask: model refused", response.status);
-      return null;
+      return { raw: null, busy: true };
     }
     const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-    return body.choices?.[0]?.message?.content ?? null;
+    return { raw: body.choices?.[0]?.message?.content ?? null, busy: false };
   } catch (err) {
     console.warn("ask: model unavailable", err instanceof Error ? err.name : "error");
-    return null;
+    return { raw: null, busy: true };
   }
+}
+
+export async function answerWithoutRecords(
+  question: string,
+  earlier: EarlierTurn[],
+  aiAllowed: boolean,
+): Promise<AskResult | null> {
+  const urgent = urgentAnswer(question);
+  if (urgent) return { ...urgent, general: "", source: "search" };
+  if (!aiAllowed) return null;
+
+  const { raw } = await callModel(
+    question,
+    "null",
+    earlier.map((t) => ({ question: t.question, answer: t.quotesRecords ? "" : t.answer })),
+    undefined,
+    ROUTE_PROMPT,
+  );
+  const reply = raw ? parseRoute(raw) : null;
+  if (!reply || !checkRoute(reply)) return null;
+
+  return {
+    found: true,
+    headline: reply.route === "chat" ? reply.answer : "",
+    citations: [],
+    more: 0,
+    notes: [],
+    general: reply.route === "general" ? reply.general : "",
+    questions: [],
+    source: "ai",
+  };
 }
 
 export async function answerQuestion(
@@ -189,6 +270,7 @@ export async function answerQuestion(
   subjectId: string,
   question: string,
   earlier: EarlierTurn[] = [],
+  aiAllowed = false,
 ): Promise<AskResult> {
   const urgent = urgentAnswer(question);
   if (urgent) return { ...urgent, general: "", source: "search" };
@@ -200,23 +282,65 @@ export async function answerQuestion(
   if (!record.documents.length) return plain;
 
   const evidence = buildEvidence(record);
-  const raw = await callModel(
-    question,
-    JSON.stringify({
+
+  const safeSummary = (): AskResult => {
+    if (plain.found) return plain;
+    const summary = factSummary(evidence);
+    if (!summary) return plain;
+    return {
+      ...plain,
+      found: true,
+      headline: summary.headline,
+      citations: summary.cites.flatMap((ref) => {
+        const r = evidence.readingByRef.get(ref);
+        return r ? [readingCitation(r)] : [];
+      }),
+    };
+  };
+
+  if (!aiAllowed) return asksAboutHealth(question) ? safeSummary() : plain;
+
+  const payload = JSON.stringify({
       readings: evidence.readings,
       documents: evidence.documents,
       prescribed: evidence.prescribed,
-    }),
-    earlier,
-  );
-  const reply = raw ? parseReply(raw) : null;
-  if (!reply) return plain;
+      facts: evidence.facts,
+    });
+  const { raw, busy } = await callModel(question, payload, earlier);
+  let reply = raw ? parseReply(raw) : null;
+  if (!reply) {
+    if (!busy) return plain;
+    if (!plain.found && !asksAboutHealth(question)) {
+      return {
+        ...plain,
+        headline: "I could not check that just now because the AI is busy. Please ask again in a minute.",
+        notes: [],
+      };
+    }
+    const shown = safeSummary();
+    return { ...shown, notes: [BUSY_NOTE, ...shown.notes] };
+  }
 
-  const verdict = checkReply(reply, evidence);
+  const refused = (): AskResult =>
+    plain.found || asksAboutHealth(question)
+      ? safeSummary()
+      : { ...plain, found: true, headline: REFUSED_HEADLINE, notes: [] };
+
+  let verdict = checkReply(reply, evidence);
   if (!verdict.ok) {
     console.warn("ask: reply refused", verdict.reason);
-    return plain;
+    const retry = await callModel(question, payload, earlier, verdict.reason);
+    const second = retry.raw ? parseReply(retry.raw) : null;
+    if (!second) return refused();
+    reply = second;
+    verdict = checkReply(reply, evidence);
+    if (!verdict.ok) {
+      console.warn("ask: reply refused twice", verdict.reason);
+      return refused();
+    }
   }
+
+  const checked = verdict.reply;
 
   const citations = reply.cites.flatMap((ref) => {
     const r = evidence.readingByRef.get(ref);
@@ -236,6 +360,7 @@ export async function answerQuestion(
     more: 0,
     notes: reply.smalltalk ? [] : fallback.notes,
     general: reply.general,
+    questions: checked.questions ?? [],
     source: "ai",
   };
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ask, urgentAnswer } from "./ask.ts";
+import { ask, asksAboutHealth, urgentAnswer } from "./ask.ts";
 
 const TODAY = new Date("2026-10-31T00:00:00Z");
 
@@ -139,4 +139,15 @@ test("an emergency gets a fixed message, not an answer", () => {
   assert.match(urgentAnswer("i have chest pain right now").headline, /112/);
   assert.match(urgentAnswer("i want to kill myself").headline, /14416/);
   assert.equal(urgentAnswer("what was my haemoglobin"), null);
+});
+
+test("a frightened question gets a kind fixed reply", () => {
+  assert.match(urgentAnswer("am i dying").headline, /only a doctor can/);
+});
+
+test("a health question is recognised so it never gets a false nothing on file", () => {
+  for (const q of ["just wanna know hows my health lately bbg?", "report samjhao simple me", "meri sugar kaisi hai", "how is my blood work"]) {
+    assert.equal(asksAboutHealth(q), true, q);
+  }
+  for (const q of ["why?", "seduce me", "asdfghjkl"]) assert.equal(asksAboutHealth(q), false, q);
 });
