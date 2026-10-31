@@ -75,6 +75,12 @@ function Answer({ result }: { result: AskResult }) {
           {n}
         </p>
       ))}
+      {result.source === "ai" && (
+        <p className="text-[0.6875rem] text-muted-foreground">
+          Written by AI from these sources, with your name left out. Every number was checked
+          against them.
+        </p>
+      )}
     </div>
   );
 }
