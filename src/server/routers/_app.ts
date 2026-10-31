@@ -5,6 +5,7 @@ import { protectedProcedure, router } from "@/server/trpc";
 import { decryptName, encryptName, nameHash } from "@/server/crypto";
 import { MAX_BYTES, isAccepted, measure } from "@/server/intake";
 import type { Coverage, Summary, Trends } from "@/server/coverage";
+import { answerQuestion } from "@/server/ask-record";
 import {
   ExtractionUnavailable,
   extract,
@@ -145,6 +146,16 @@ export const appRouter = router({
         });
         if (error) fail(error.message);
         return data as Summary;
+      }),
+
+    ask: protectedProcedure
+      .input(z.object({ subjectId: z.string().uuid(), question: z.string().trim().min(1).max(500) }))
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await answerQuestion(ctx.supabase, input.subjectId, input.question);
+        } catch (err) {
+          fail(err instanceof Error ? err.message : "That could not be searched.");
+        }
       }),
 
     trends: protectedProcedure

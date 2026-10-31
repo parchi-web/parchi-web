@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings --test src/server/ask.test.mjs src/server/ask-ai.test.mjs",
     "db:link": "supabase link --project-ref",
     "db:push": "supabase db push",
     "db:diff": "supabase db diff"

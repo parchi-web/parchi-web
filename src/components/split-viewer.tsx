@@ -386,10 +386,18 @@ function Mark({
   );
 }
 
-export function SplitViewer({ documentId, status }: { documentId: string; status: string }) {
+export function SplitViewer({
+  documentId,
+  status,
+  focus = null,
+}: {
+  documentId: string;
+  status: string;
+  focus?: string | null;
+}) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(focus);
 
   const extraction = useQuery(trpc.documents.extraction.queryOptions({ documentId }));
   const view = useQuery(trpc.documents.viewUrl.queryOptions({ documentId }));

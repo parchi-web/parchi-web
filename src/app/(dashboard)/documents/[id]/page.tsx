@@ -18,10 +18,13 @@ const CLASS_LABEL: Record<string, string> = {
 
 export default async function DocumentPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ focus?: string }>;
 }) {
   const { id } = await params;
+  const { focus } = await searchParams;
   const trpc = await api();
   const documents = await trpc.documents.list();
   const doc = documents.find((d) => d.id === id);
@@ -46,7 +49,7 @@ export default async function DocumentPage({
             : ""}
         </span>
       </header>
-      <SplitViewer documentId={doc.id} status={doc.status} />
+      <SplitViewer documentId={doc.id} status={doc.status} focus={focus ?? null} />
     </Workspace>
   );
 }
