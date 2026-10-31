@@ -210,14 +210,14 @@ export async function answerQuestion(
     return d ? [documentCitation(d)] : [];
   });
 
-  if (!citations.length && fallback.found) return plain;
+  if (!citations.length && fallback.found && !reply.smalltalk) return plain;
 
   return {
-    found: citations.length > 0,
+    found: citations.length > 0 || reply.smalltalk,
     headline: reply.answer,
     citations,
     more: 0,
-    notes: fallback.notes,
+    notes: reply.smalltalk ? [] : fallback.notes,
     general: reply.general,
     source: "ai",
   };

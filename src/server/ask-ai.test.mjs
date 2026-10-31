@@ -17,7 +17,8 @@ const RECORD = {
 
 const evidence = buildEvidence(RECORD);
 const refFor = (value) => evidence.readings.find((r) => r.value === value).ref;
-const check = (answer, cites, general = "") => checkReply({ answer, cites, general }, evidence);
+const check = (answer, cites, general = "", smalltalk = false) =>
+  checkReply({ answer, cites, general, smalltalk }, evidence);
 
 test("the model is never sent a name, hospital, doctor or free text line", () => {
   const sent = JSON.stringify({ r: evidence.readings, d: evidence.documents });
@@ -86,4 +87,15 @@ test("saying the records lack it passes", () => {
 test("a reply that is not JSON is refused, and wrapped JSON is read", () => {
   assert.equal(parseReply("sure, here you go"), null);
   assert.equal(parseReply('```json\n{"answer":"x","cites":[]}\n```').answer, "x");
+});
+
+test("small talk passes, but cannot carry citations or numbers", () => {
+  assert.equal(check("Hey, ask me about your reports.", [], "", true).ok, true);
+  assert.equal(check("Hey.", [refFor("9.2")], "", true).ok, false);
+  assert.equal(check("Your haemoglobin was 9.2.", [], "", true).ok, false);
+});
+
+test("small talk is read from the reply and defaults to off", () => {
+  assert.equal(parseReply('{"answer":"hi","cites":[],"smalltalk":true}').smalltalk, true);
+  assert.equal(parseReply('{"answer":"hi","cites":[]}').smalltalk, false);
 });
