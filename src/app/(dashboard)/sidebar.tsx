@@ -17,6 +17,7 @@ import {
 
 import { MarkLockup } from "@/components/icons";
 import { NavUser } from "@/components/nav-user";
+import { RecentChats } from "./recent-chats";
 import * as S from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
@@ -146,6 +147,7 @@ export function AppSidebar({
             </S.SidebarGroupContent>
           </S.SidebarGroup>
         ))}
+        <RecentChats />
       </S.SidebarContent>
 
       <S.SidebarFooter className="gap-2 px-2 pb-3">

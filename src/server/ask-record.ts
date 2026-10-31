@@ -148,7 +148,13 @@ export async function loadRecord(db: SupabaseClient, subjectId: string): Promise
   };
 }
 
-async function callModel(question: string, payload: string): Promise<string | null> {
+export type EarlierTurn = { question: string; answer: string };
+
+async function callModel(
+  question: string,
+  payload: string,
+  earlier: EarlierTurn[],
+): Promise<string | null> {
   const key = process.env.AI_API_KEY;
   if (!key) return null;
   try {
@@ -161,7 +167,7 @@ async function callModel(question: string, payload: string): Promise<string | nu
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: JSON.stringify({ question, evidence: JSON.parse(payload) }) },
+          { role: "user", content: JSON.stringify({ earlier, question, evidence: JSON.parse(payload) }) },
         ],
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -182,6 +188,7 @@ export async function answerQuestion(
   db: SupabaseClient,
   subjectId: string,
   question: string,
+  earlier: EarlierTurn[] = [],
 ): Promise<AskResult> {
   const record = await loadRecord(db, subjectId);
   const fallback = ask(question, record);
@@ -193,6 +200,7 @@ export async function answerQuestion(
   const raw = await callModel(
     question,
     JSON.stringify({ readings: evidence.readings, documents: evidence.documents }),
+    earlier,
   );
   const reply = raw ? parseReply(raw) : null;
   if (!reply) return plain;

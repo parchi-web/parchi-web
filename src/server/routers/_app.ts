@@ -5,12 +5,16 @@ import { protectedProcedure, router } from "@/server/trpc";
 import { decryptName, encryptName, nameHash } from "@/server/crypto";
 import { MAX_BYTES, isAccepted, measure } from "@/server/intake";
 import type { Coverage, Summary, Trends } from "@/server/coverage";
-import { answerQuestion } from "@/server/ask-record";
+import { answerQuestion, type AskResult } from "@/server/ask-record";
 import {
   ExtractionUnavailable,
   extract,
   type ExtractionResult,
 } from "@/server/extraction";
+
+const EARLIER_TURNS = 4;
+
+const RECENT_CHATS = 30;
 
 const VERDICTS = ["correct", "wrong", "missed"] as const;
 
@@ -127,6 +131,54 @@ export const appRouter = router({
       }),
   }),
 
+  chats: router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      const { data, error } = await ctx.supabase
+        .from("ask_chats")
+        .select("id, title, updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(RECENT_CHATS);
+      if (error) return [];
+      return (data ?? []) as { id: string; title: string; updated_at: string }[];
+    }),
+
+    get: protectedProcedure
+      .input(z.object({ chatId: z.string().uuid() }))
+      .query(async ({ ctx, input }) => {
+        const { data: chat } = await ctx.supabase
+          .from("ask_chats")
+          .select("id, subject_id")
+          .eq("id", input.chatId)
+          .maybeSingle();
+        if (!chat) return null;
+
+        const { data: turns, error } = await ctx.supabase
+          .from("ask_turns")
+          .select("id, question, result")
+          .eq("chat_id", input.chatId)
+          .order("created_at", { ascending: true });
+        if (error) fail(error.message);
+
+        return {
+          id: chat.id as string,
+          subjectId: chat.subject_id as string,
+          turns: (turns ?? []).map((t) => ({
+            id: t.id as string,
+            question: t.question as string,
+            result: t.result as AskResult,
+          })),
+        };
+      }),
+
+    remove: protectedProcedure
+      .input(z.object({ chatId: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        const { error } = await ctx.supabase.from("ask_chats").delete().eq("id", input.chatId);
+        if (error) fail(error.message);
+        return { ok: true };
+      }),
+  }),
+
   documents: router({
     coverage: protectedProcedure
       .input(z.object({ subjectId: z.string().uuid() }))
@@ -149,13 +201,68 @@ export const appRouter = router({
       }),
 
     ask: protectedProcedure
-      .input(z.object({ subjectId: z.string().uuid(), question: z.string().trim().min(1).max(500) }))
+      .input(
+        z.object({
+          subjectId: z.string().uuid(),
+          chatId: z.string().uuid().nullable().default(null),
+          question: z.string().trim().min(1).max(500),
+        }),
+      )
       .mutation(async ({ ctx, input }) => {
+        let chatId = input.chatId;
+        const earlier: { question: string; answer: string }[] = [];
+
+        if (chatId) {
+          const { data } = await ctx.supabase
+            .from("ask_turns")
+            .select("question, result")
+            .eq("chat_id", chatId)
+            .order("created_at", { ascending: false })
+            .limit(EARLIER_TURNS);
+          for (const row of [...(data ?? [])].reverse()) {
+            const past = row.result as AskResult;
+            earlier.push({
+              question: row.question as string,
+              answer: past.source === "ai" ? past.headline : "",
+            });
+          }
+        }
+
+        let result: AskResult;
         try {
-          return await answerQuestion(ctx.supabase, input.subjectId, input.question);
+          result = await answerQuestion(ctx.supabase, input.subjectId, input.question, earlier);
         } catch (err) {
           fail(err instanceof Error ? err.message : "That could not be searched.");
         }
+
+        if (!chatId) {
+          const { data } = await ctx.supabase
+            .from("ask_chats")
+            .insert({
+              subject_id: input.subjectId,
+              profile_id: ctx.user.id,
+              title: input.question.slice(0, 80),
+            })
+            .select("id")
+            .maybeSingle();
+          chatId = (data?.id as string | undefined) ?? null;
+        }
+
+        if (chatId) {
+          const { error } = await ctx.supabase.from("ask_turns").insert({
+            chat_id: chatId,
+            question: input.question,
+            result,
+            document_ids: [...new Set(result.citations.map((c) => c.documentId))],
+          });
+          if (error) console.warn("ask: turn not saved");
+          await ctx.supabase
+            .from("ask_chats")
+            .update({ updated_at: new Date().toISOString() })
+            .eq("id", chatId);
+        }
+
+        return { chatId, result };
       }),
 
     trends: protectedProcedure

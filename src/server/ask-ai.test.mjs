@@ -99,3 +99,20 @@ test("small talk is read from the reply and defaults to off", () => {
   assert.equal(parseReply('{"answer":"hi","cites":[],"smalltalk":true}').smalltalk, true);
   assert.equal(parseReply('{"answer":"hi","cites":[]}').smalltalk, false);
 });
+
+test("thin spaces from the model become plain spaces, so a value never runs into its unit", () => {
+  const reply = parseReply(JSON.stringify({ answer: "It was 9.7\u202f10^3/uL on 14\u00a0Mar", cites: [] }));
+  assert.equal(reply.answer, "It was 9.7 10^3/uL on 14 Mar");
+});
+
+test("a general explanation may name an illness but not advise or address the person", () => {
+  const open = "This is not from your records, but here is what it means in general.";
+  assert.equal(check(open, [], "Dengue is a viral infection spread by mosquitoes.").ok, true);
+  assert.equal(check(open, [], "You may have this disease.").ok, false);
+  assert.equal(check(open, [], "Doctors treat it with rest.").ok, false);
+  assert.equal(check(open, [], "It lasts about 7 days.").ok, false);
+});
+
+test("the answer itself still cannot name a condition", () => {
+  assert.equal(check("This looks like dengue infection.", []).ok, false);
+});

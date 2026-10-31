@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useMutation } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, ArrowUp01Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 
@@ -19,7 +20,7 @@ const SUGGESTIONS = [
   "What does HbA1c measure?",
 ];
 
-type Turn = { id: number; question: string; result: AskResult | null; failed: boolean };
+type Turn = { id: number | string; question: string; result: AskResult | null; failed: boolean };
 
 function day(on: string | null) {
   if (!on) return "undated";
@@ -30,11 +31,16 @@ function day(on: string | null) {
   });
 }
 
+const SOURCES_SHOWN = 4;
+
 function Sources({ result }: { result: AskResult }) {
+  const [all, setAll] = useState(false);
   if (!result.citations.length) return null;
+  const hidden = result.citations.length - SOURCES_SHOWN;
+  const shown = all ? result.citations : result.citations.slice(0, SOURCES_SHOWN);
   return (
     <div className="flex flex-wrap gap-1.5">
-      {result.citations.map((c) => (
+      {shown.map((c) => (
         <Link
           key={c.id}
           href={`/documents/${c.documentId}${c.focus ? `?focus=${c.focus}` : ""}`}
@@ -50,6 +56,15 @@ function Sources({ result }: { result: AskResult }) {
           {c.check && <span className="shrink-0 text-flag">check page</span>}
         </Link>
       ))}
+      {!all && hidden > 0 && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="rounded-lg border px-2.5 py-1.5 text-[0.75rem] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Show {hidden} more
+        </button>
+      )}
       {result.more > 0 && (
         <span className="self-center px-1 text-[0.75rem] text-muted-foreground">
           and {result.more} more
@@ -160,19 +175,27 @@ function Composer({
 export function AskView({
   subjectId,
   name,
+  chatId = null,
+  saved = [],
 }: {
   subjectId: string | null;
   name: string | null;
+  chatId?: string | null;
+  saved?: { id: string; question: string; result: AskResult }[];
 }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [currentChat, setCurrentChat] = useState(chatId);
   const trpc = useTRPC();
   const { open } = useSheet();
   const asking = useMutation(trpc.documents.ask.mutationOptions());
   const [draft, setDraft] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const bottom = useRef<HTMLDivElement>(null);
+  const [turns, setTurns] = useState<Turn[]>(() => saved.map((t) => ({ ...t, failed: false })));
+  const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (turns.length) bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const node = scroller.current;
+    if (node) node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
   }, [turns]);
 
   async function send(text: string) {
@@ -182,8 +205,17 @@ export function AskView({
     setDraft("");
     setTurns((all) => [...all, { id, question, result: null, failed: false }]);
     try {
-      const result = await asking.mutateAsync({ subjectId, question });
+      const { chatId: savedAs, result } = await asking.mutateAsync({
+        subjectId,
+        chatId: currentChat,
+        question,
+      });
       setTurns((all) => all.map((t) => (t.id === id ? { ...t, result } : t)));
+      if (savedAs && savedAs !== currentChat) {
+        setCurrentChat(savedAs);
+        window.history.replaceState(null, "", `/ask/${savedAs}`);
+      }
+      void queryClient.invalidateQueries({ queryKey: trpc.chats.list.queryKey() });
     } catch {
       setTurns((all) => all.map((t) => (t.id === id ? { ...t, failed: true } : t)));
     }
@@ -233,14 +265,18 @@ export function AskView({
     <div className="relative flex min-h-0 flex-1 flex-col">
       <button
         type="button"
-        onClick={() => setTurns([])}
+        onClick={() => {
+          setTurns([]);
+          setCurrentChat(null);
+          router.push("/ask");
+        }}
         className="absolute top-3 right-4 z-10 inline-flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-[0.75rem] text-muted-foreground transition-colors hover:text-foreground"
       >
         <HugeiconsIcon icon={PencilEdit02Icon} size={13} strokeWidth={1.8} />
-        New question
+        New chat
       </button>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4">
         <div className="mx-auto flex w-full max-w-[42rem] flex-col gap-7 pt-14 pb-8">
           {turns.map((t) => (
             <section key={t.id} className="flex flex-col gap-5">
@@ -265,7 +301,6 @@ export function AskView({
               </div>
             </section>
           ))}
-          <div ref={bottom} />
         </div>
       </div>
 
