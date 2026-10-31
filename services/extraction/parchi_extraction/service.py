@@ -4,6 +4,7 @@ import datetime as dt
 import hmac
 import logging
 import os
+from pathlib import Path
 from typing import Annotated, Literal
 
 import cv2
@@ -15,6 +16,21 @@ from pydantic import BaseModel, Field
 from parchi_extraction.lanes import dates, kind, native, photo, quality, rows
 
 log = logging.getLogger("parchi.extraction")
+
+LOCAL_ENV = Path(__file__).resolve().parents[3] / ".env.local"
+
+
+def _token_from_local_env() -> None:
+    if os.environ.get("EXTRACTION_SERVICE_TOKEN") or not LOCAL_ENV.is_file():
+        return
+    for line in LOCAL_ENV.read_text(encoding="utf-8").splitlines():
+        name, _, value = line.partition("=")
+        if name.strip() == "EXTRACTION_SERVICE_TOKEN" and value.strip():
+            os.environ["EXTRACTION_SERVICE_TOKEN"] = value.strip()
+            return
+
+
+_token_from_local_env()
 
 MAX_BYTES = 25 * 1024 * 1024
 ENGINE_VERSION = native.ENGINE_VERSION

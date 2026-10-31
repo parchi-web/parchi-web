@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -10,11 +9,12 @@ import { ChartLineData01Icon } from "@hugeicons/core-free-icons";
 import { useTRPC } from "@/lib/trpc/client";
 import type { TrendReading, Trends } from "@/server/coverage";
 
-const WIDTH = 560;
-const HEIGHT = 96;
-const PAD_X = 10;
-const PAD_Y = 12;
-const SHOWN = 6;
+const HEIGHT = 148;
+const PAD_X = 28;
+const PLOT_TOP = 26;
+const PLOT_BOTTOM = 118;
+const LABEL_GAP = 84;
+const TOOLTIP_REACH = 130;
 
 function day(on: string) {
   return new Date(on).toLocaleDateString("en-IN", {
@@ -28,9 +28,37 @@ function month(on: string) {
   return new Date(on).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
 }
 
+function labelled(xs: number[]): Set<number> {
+  const shown = new Set<number>();
+  const lastIndex = xs.length - 1;
+  const lastX = xs[lastIndex] ?? 0;
+  let previous = Number.NEGATIVE_INFINITY;
+  xs.forEach((x, i) => {
+    if (i === lastIndex) return;
+    if (x - previous >= LABEL_GAP && lastX - x >= LABEL_GAP) {
+      shown.add(i);
+      previous = x;
+    }
+  });
+  shown.add(lastIndex);
+  return shown;
+}
+
 function Chart({ readings, label }: { readings: TrendReading[]; label: string }) {
   const router = useRouter();
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(640);
   const [hover, setHover] = useState<number | null>(null);
+
+  useEffect(() => {
+    const node = box.current;
+    if (!node) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(entry.contentRect.width);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   const times = readings.map((r) => new Date(r.on).getTime());
   const t0 = Math.min(...times);
@@ -41,24 +69,36 @@ function Chart({ readings, label }: { readings: TrendReading[]; label: string })
   const v0 = Math.min(...values);
   const v1 = Math.max(...values);
   const span = v1 - v0 || Math.abs(v1) || 1;
-  const lo = v0 - span * 0.12;
-  const hi = v1 + span * 0.12;
+  const lo = v0 - span * 0.08;
+  const hi = v1 + span * 0.08;
 
   const x = (t: number) =>
-    t1 === t0 ? WIDTH / 2 : PAD_X + ((t - t0) / (t1 - t0)) * (WIDTH - PAD_X * 2);
-  const y = (v: number) => PAD_Y + (1 - (v - lo) / (hi - lo)) * (HEIGHT - PAD_Y * 2);
+    t1 === t0 ? width / 2 : PAD_X + ((t - t0) / (t1 - t0)) * (width - PAD_X * 2);
+  const y = (v: number) => PLOT_TOP + (1 - (v - lo) / (hi - lo)) * (PLOT_BOTTOM - PLOT_TOP);
 
   const points = readings.map((r) => ({ r, cx: x(new Date(r.on).getTime()), cy: y(r.amount) }));
   const path = points.map((p, i) => `${i ? "L" : "M"}${p.cx},${p.cy}`).join(" ");
+  const shown = labelled(points.map((p) => p.cx));
   const active = hover === null ? null : (points[hover] ?? null);
   const first = readings[0];
   const last = readings[readings.length - 1];
 
+  const anchor = (cx: number) =>
+    cx < PAD_X * 2 ? "start" : cx > width - PAD_X * 2 ? "end" : "middle";
+  const shift = !active
+    ? ""
+    : active.cx < TOOLTIP_REACH
+      ? "translate(0, -100%)"
+      : active.cx > width - TOOLTIP_REACH
+        ? "translate(-100%, -100%)"
+        : "translate(-50%, -100%)";
+
   return (
-    <div className="relative">
+    <div ref={box} className="relative w-full">
       <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="h-24 w-full overflow-visible"
+        width={width}
+        height={HEIGHT}
+        className="block overflow-visible"
         role="img"
         aria-label={
           first && last
@@ -69,39 +109,51 @@ function Chart({ readings, label }: { readings: TrendReading[]; label: string })
       >
         <line
           x1={0}
-          x2={WIDTH}
-          y1={HEIGHT - PAD_Y / 2}
-          y2={HEIGHT - PAD_Y / 2}
+          x2={width}
+          y1={PLOT_BOTTOM + 6}
+          y2={PLOT_BOTTOM + 6}
           className="stroke-ink/15"
           strokeWidth={1}
         />
-        {points.map(({ r, cx }, i) =>
+
+        {points.map(({ r, cx }) =>
           r.low !== null && r.high !== null ? (
             <rect
               key={`band-${r.valueId}`}
-              x={cx - 5}
+              x={cx - 7}
               y={y(r.high)}
-              width={10}
+              width={14}
               height={Math.max(1, y(r.low) - y(r.high))}
               rx={2}
-              className={hover === i ? "fill-drape" : "fill-drape/60"}
+              className="fill-drape/50"
             />
           ) : null,
         )}
+
         <path d={path} fill="none" className="stroke-ink" strokeWidth={2} strokeLinejoin="round" />
-        {active && (
-          <line
-            x1={active.cx}
-            x2={active.cx}
-            y1={PAD_Y / 2}
-            y2={HEIGHT - PAD_Y / 2}
-            className="stroke-ink/25"
-            strokeWidth={1}
-            strokeDasharray="2 3"
-          />
-        )}
+
         {points.map(({ r, cx, cy }, i) => (
           <g key={r.valueId}>
+            {shown.has(i) && (
+              <>
+                <text
+                  x={cx}
+                  y={cy - 11}
+                  textAnchor={anchor(cx)}
+                  className="fill-foreground text-[12px] font-medium tabular-nums"
+                >
+                  {r.printed}
+                </text>
+                <text
+                  x={cx}
+                  y={HEIGHT - 6}
+                  textAnchor={anchor(cx)}
+                  className="fill-muted-foreground text-[11px] tabular-nums"
+                >
+                  {month(r.on)}
+                </text>
+              </>
+            )}
             <circle
               cx={cx}
               cy={cy}
@@ -112,8 +164,8 @@ function Chart({ readings, label }: { readings: TrendReading[]; label: string })
             <circle
               cx={cx}
               cy={cy}
-              r={14}
-              className="cursor-pointer fill-transparent"
+              r={16}
+              className="cursor-pointer fill-transparent outline-none"
               onMouseEnter={() => setHover(i)}
               onFocus={() => setHover(i)}
               onBlur={() => setHover(null)}
@@ -131,8 +183,8 @@ function Chart({ readings, label }: { readings: TrendReading[]; label: string })
 
       {active && (
         <div
-          className="pointer-events-none absolute top-0 z-10 flex -translate-x-1/2 -translate-y-full flex-col gap-0.5 border bg-card px-2.5 py-1.5 whitespace-nowrap shadow-sm"
-          style={{ left: `${(active.cx / WIDTH) * 100}%` }}
+          className="pointer-events-none absolute z-10 flex flex-col gap-0.5 border bg-card px-2.5 py-1.5 whitespace-nowrap shadow-sm"
+          style={{ left: active.cx, top: active.cy - 14, transform: shift }}
         >
           <span className="text-[0.8125rem] font-medium tabular-nums">{active.r.printed}</span>
           <span className="text-[0.6875rem] text-muted-foreground">
@@ -150,45 +202,23 @@ function Chart({ readings, label }: { readings: TrendReading[]; label: string })
 }
 
 function Series({ s }: { s: Trends["series"][number] }) {
-  const first = s.readings[0];
-  const last = s.readings[s.readings.length - 1];
-  const recent = s.readings.slice(-SHOWN).reverse();
-  const earlier = s.readings.length - recent.length;
-  if (!first || !last) return null;
-
   return (
-    <li className="flex flex-col gap-3 border-b px-6 py-5">
+    <li className="flex flex-col gap-2 border-b px-6 py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <div className="flex items-baseline gap-2">
           <h2 className="text-[0.9375rem] font-medium">{s.measurement}</h2>
           {s.unit && <span className="text-[0.75rem] text-muted-foreground">{s.unit}</span>}
         </div>
-        <span className="text-[0.75rem] tabular-nums">
-          {first.printed} <span className="text-muted-foreground">({month(first.on)})</span> to{" "}
-          {last.printed} <span className="text-muted-foreground">({month(last.on)})</span>
+        <span className="text-[0.6875rem] text-muted-foreground tabular-nums">
+          {s.readings.length} readings
         </span>
       </div>
 
       <Chart readings={s.readings} label={s.measurement} />
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {recent.map((r) => (
-          <Link
-            key={r.valueId}
-            href={`/documents/${r.documentId}`}
-            className="text-[0.6875rem] text-muted-foreground tabular-nums underline-offset-4 hover:text-foreground hover:underline"
-          >
-            <span className="text-foreground">{r.printed}</span> {day(r.on)}
-          </Link>
-        ))}
-        {earlier > 0 && (
-          <span className="text-[0.6875rem] text-muted-foreground">and {earlier} earlier</span>
-        )}
-      </div>
-
       {s.spellings.length > 1 && (
         <p className="text-[0.6875rem] text-muted-foreground">
-          Joined because the reports print it as {s.spellings.map((p) => `“${p}”`).join(", ")}
+          Reports print this as {s.spellings.map((p) => `“${p}”`).join(", ")}
         </p>
       )}
     </li>
