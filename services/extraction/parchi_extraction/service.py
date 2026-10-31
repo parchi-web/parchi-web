@@ -215,6 +215,7 @@ async def extract(
     disagreements = native.agreement(mu_pages, pl_pages)
 
     values, refused, unread = rows.read_values(read.tokens)
+    values, refused, unread = _only_test_readings(read.tokens, values, refused, unread)
     found_dates, _ = dates.read_dates(read.tokens)
     observed = dates.observed_on(found_dates)
 
@@ -328,6 +329,7 @@ def _photographed(data: bytes, content_type: str) -> ExtractOut:
         raise HTTPException(422, "that image could not be read") from err
 
     values, refused, unread = rows.read_values(seen.tokens)
+    values, refused, unread = _only_test_readings(seen.tokens, values, refused, unread)
     found_dates, _ = dates.read_dates(seen.tokens)
     observed = dates.observed_on(found_dates)
 
@@ -429,6 +431,12 @@ def _photographed(data: bytes, content_type: str) -> ExtractOut:
             for r in refused
         ],
     )
+
+
+def _only_test_readings(tokens, values, refused, unread):
+    if kind.sort(tokens, values).kind in kind.NOT_TEST_RESULTS:
+        return [], [], rows.unread_lines(tokens, [])
+    return values, refused, unread
 
 
 def _described(

@@ -61,6 +61,8 @@ CUES: dict[str, list[str]] = {
 
 COMPILED = {kind: [re.compile(p, re.IGNORECASE) for p in patterns] for kind, patterns in CUES.items()}
 
+NOT_TEST_RESULTS = {"prescription", "bill", "pharmacy_bill"}
+
 MIN_CUES = 2
 
 MIN_MARGIN = 1

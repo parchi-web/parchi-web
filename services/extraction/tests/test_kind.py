@@ -98,3 +98,14 @@ def test_the_doctor_is_read_where_the_page_names_one() -> None:
 def test_no_doctor_is_invented_when_none_is_printed() -> None:
     tokens = native.read(build(URINE)).tokens
     assert kind.origin(tokens).doctor == ""
+
+
+def test_a_word_after_dr_has_to_be_a_person() -> None:
+    for line in ("Dr. Report Status", "Dr. Lal PathLabs"):
+        tokens = native.read(build([(60, line), (60, "Sample Collected on : 10/07/2023")])).tokens
+        assert kind.origin(tokens).doctor == ""
+
+
+def test_a_form_label_is_not_a_facility() -> None:
+    tokens = native.read(build([(60, "PO No : 4471"), (60, "Consultation notes")])).tokens
+    assert kind.origin(tokens).facility == ""

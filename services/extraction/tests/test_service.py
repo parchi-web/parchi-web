@@ -227,3 +227,27 @@ def test_a_rendered_page_carries_the_rotation_the_reader_used(client: TestClient
     rendered = fitz.open(stream=response.content, filetype="png")
     assert rendered[0].rect.width > rendered[0].rect.height
     rendered.close()
+
+
+def test_money_on_a_bill_is_not_stored_as_a_test_reading(client: TestClient) -> None:
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    rows = [
+        ("Ruby Hall Clinic", ""),
+        ("Invoice No 4471", ""),
+        ("Bill Date : 14/03/2026", ""),
+        ("Consultation", "800.00"),
+        ("CGST", "0.00"),
+        ("Net Payable Amount", "Rs. 800"),
+    ]
+    for i, (label, amount) in enumerate(rows):
+        page.insert_text((50.0, 60.0 + i * 19), label, fontsize=10)
+        if amount:
+            page.insert_text((400.0, 60.0 + i * 19), amount, fontsize=10)
+    data = doc.tobytes()
+    doc.close()
+
+    body = post(client, data).json()
+    assert body["kind"] == "bill"
+    assert body["values"] == []
+    assert body["quality"]["grade"] == "check"
