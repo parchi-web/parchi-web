@@ -77,7 +77,8 @@ test("general text cannot carry numbers or verdicts", () => {
   const ref = refFor("9.2");
   assert.equal(check("It was 9.2.", [ref], "Haemoglobin carries oxygen in the blood.").ok, true);
   assert.equal(check("It was 9.2.", [ref], "Adults usually sit near 13.").ok, false);
-  assert.equal(check("It was 9.2.", [ref], "Low haemoglobin causes tiredness.").ok, false);
+  assert.equal(check("It was 9.2.", [ref], "Low haemoglobin is often linked with low iron.").ok, true);
+  assert.equal(check("It was 9.2.", [ref], "Your iron may be low.").ok, false);
 });
 
 test("saying the records lack it passes", () => {
@@ -109,10 +110,33 @@ test("a general explanation may name an illness but not advise or address the pe
   const open = "This is not from your records, but here is what it means in general.";
   assert.equal(check(open, [], "Dengue is a viral infection spread by mosquitoes.").ok, true);
   assert.equal(check(open, [], "You may have this disease.").ok, false);
-  assert.equal(check(open, [], "Doctors treat it with rest.").ok, false);
+  assert.equal(check(open, [], "People should take iron tablets.").ok, false);
   assert.equal(check(open, [], "It lasts about 7 days.").ok, false);
 });
 
 test("the answer itself still cannot name a condition", () => {
   assert.equal(check("This looks like dengue infection.", []).ok, false);
+});
+
+const WITH_PRESCRIPTION = {
+  ...RECORD,
+  documents: [...RECORD.documents, { id: "p1", kind: "prescription", on: "2026-03-02", facility: "Shanti Clinic", doctor: "Dr. Meera Iyer", pages: 1, readable: true }],
+  lines: [
+    { id: "m1", documentId: "p1", text: "Tab. Ferrous Ascorbate 100 1-0-1", pageIndex: 0, on: "2026-03-02", facility: "Shanti Clinic" },
+    { id: "m2", documentId: "p1", text: "Shanti Clinic, Pune", pageIndex: 0, on: "2026-03-02", facility: "Shanti Clinic" },
+    { id: "m3", documentId: "d1", text: "Tab. something on a lab report", pageIndex: 0, on: null, facility: "" },
+  ],
+};
+
+test("only medicine lines from prescriptions reach the model", () => {
+  const e = buildEvidence(WITH_PRESCRIPTION);
+  assert.deepEqual(e.prescribed.map((p) => p.prescribed), ["Tab. Ferrous Ascorbate 100 1-0-1"]);
+});
+
+test("reporting a prescribed medicine with its citation passes, and a changed dose does not", () => {
+  const e = buildEvidence(WITH_PRESCRIPTION);
+  const ref = e.prescribed[0].ref;
+  const run = (answer) => checkReply({ answer, cites: [ref], general: "", smalltalk: false }, e);
+  assert.equal(run("Your prescription lists Ferrous Ascorbate 100, 1-0-1.").ok, true);
+  assert.equal(run("Ferrous Ascorbate 200 was listed.").ok, false);
 });

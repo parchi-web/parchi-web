@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { AskAnswer, AskRecord } from "@/server/ask";
-import { ask, documentCitation, readingCitation } from "@/server/ask";
+import { ask, documentCitation, lineCitation, readingCitation, urgentAnswer } from "@/server/ask";
 import { SYSTEM_PROMPT, buildEvidence, checkReply, parseReply } from "@/server/ask-ai";
 
 const PAGE = 1000;
@@ -190,6 +190,9 @@ export async function answerQuestion(
   question: string,
   earlier: EarlierTurn[] = [],
 ): Promise<AskResult> {
+  const urgent = urgentAnswer(question);
+  if (urgent) return { ...urgent, general: "", source: "search" };
+
   const record = await loadRecord(db, subjectId);
   const fallback = ask(question, record);
   const plain: AskResult = { ...fallback, general: "", source: "search" };
@@ -199,7 +202,11 @@ export async function answerQuestion(
   const evidence = buildEvidence(record);
   const raw = await callModel(
     question,
-    JSON.stringify({ readings: evidence.readings, documents: evidence.documents }),
+    JSON.stringify({
+      readings: evidence.readings,
+      documents: evidence.documents,
+      prescribed: evidence.prescribed,
+    }),
     earlier,
   );
   const reply = raw ? parseReply(raw) : null;
@@ -215,13 +222,15 @@ export async function answerQuestion(
     const r = evidence.readingByRef.get(ref);
     if (r) return [readingCitation(r)];
     const d = evidence.documentByRef.get(ref);
-    return d ? [documentCitation(d)] : [];
+    if (d) return [documentCitation(d)];
+    const l = evidence.lineByRef.get(ref);
+    return l ? [lineCitation(l)] : [];
   });
 
   if (!citations.length && fallback.found && !reply.smalltalk) return plain;
 
   return {
-    found: citations.length > 0 || reply.smalltalk,
+    found: citations.length > 0 || reply.smalltalk || Boolean(reply.general),
     headline: reply.answer,
     citations,
     more: 0,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ask } from "./ask.ts";
+import { ask, urgentAnswer } from "./ask.ts";
 
 const TODAY = new Date("2026-10-31T00:00:00Z");
 
@@ -133,4 +133,10 @@ test("documents that could not be read are declared", () => {
 test("an empty folder says nothing is there", () => {
   const a = run("hb", { spellings: {}, readings: [], documents: [], lines: [] });
   assert.equal(a.found, false);
+});
+
+test("an emergency gets a fixed message, not an answer", () => {
+  assert.match(urgentAnswer("i have chest pain right now").headline, /112/);
+  assert.match(urgentAnswer("i want to kill myself").headline, /14416/);
+  assert.equal(urgentAnswer("what was my haemoglobin"), null);
 });

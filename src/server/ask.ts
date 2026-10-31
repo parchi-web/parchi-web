@@ -243,7 +243,7 @@ export function documentCitation(d: AskDocument): AskCitation {
   };
 }
 
-function lineCitation(l: AskLine): AskCitation {
+export function lineCitation(l: AskLine): AskCitation {
   return {
     id: l.id,
     documentId: l.documentId,
@@ -270,6 +270,31 @@ function answer(
     more: Math.max(0, citations.length - MAX_CITATIONS),
     notes,
   };
+}
+
+const URGENT_BODY =
+  /\b(chest pain|heart attack|can'?t breathe|cannot breathe|trouble breathing|difficulty breathing|unconscious|fainted|stroke|seizure|heavy bleeding|bleeding a lot|overdose|poison\w*)\b/;
+
+const URGENT_MIND =
+  /\b(suicid\w*|kill myself|end my life|want to die|self.?harm|hurt myself)\b/;
+
+export function urgentAnswer(question: string): AskAnswer | null {
+  const asked = question.toLowerCase();
+  if (URGENT_MIND.test(asked)) {
+    return answer(
+      "I am only a records organiser and this needs a real person. Please call Tele-MANAS on 14416, free and open all day, or 112 if you are in danger right now. Please also tell someone near you.",
+      [],
+      [],
+    );
+  }
+  if (URGENT_BODY.test(asked)) {
+    return answer(
+      "This could be urgent and I cannot help with it. Please call 112 or go to the nearest hospital now. Parchi can show your records to the doctor once you are safe.",
+      [],
+      [],
+    );
+  }
+  return null;
 }
 
 export function ask(question: string, record: AskRecord, today = new Date()): AskAnswer {
