@@ -79,7 +79,12 @@ NAME_SINGLE_WORD_LETTERS = 6
 
 PERSONAL = re.compile(
     r"\b(patient|name|age|sex|gender|ref|refer+ed|date|sample|user\s+id|uhid|mrn|email|"
-    r"report|page)\b",
+    r"report|page|no|notes?|status)\b",
+    re.IGNORECASE,
+)
+
+NOT_A_PERSON = re.compile(
+    r"\b(report|status|lab|labs|pathlabs|pathology|diagnostics?|hospital|clinic|centre|center)\b",
     re.IGNORECASE,
 )
 
@@ -168,7 +173,7 @@ def origin(tokens: list[DetectedToken]) -> Origin:
     doctor = ""
     for _, _, _, text in measured:
         match = DOCTOR.search(text)
-        if match:
+        if match and not NOT_A_PERSON.search(match.group(1)):
             doctor = f"Dr. {match.group(1).strip(' .')}"
             break
 
