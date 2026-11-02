@@ -287,7 +287,13 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const earlier = await earlierTurns(ctx.supabase, input.chatId);
         const given = await aiConsentGiven(ctx.supabase, ctx.user.id);
-        const result = await answerWithoutRecords(input.question, earlier, given);
+        const result = await answerWithoutRecords(
+          ctx.supabase,
+          input.subjectId,
+          input.question,
+          earlier,
+          given,
+        );
         if (!result) return { needsRecords: true as const };
         const chatId = await saveTurn(ctx.supabase, ctx.user.id, input, result);
         return { needsRecords: false as const, chatId, result };

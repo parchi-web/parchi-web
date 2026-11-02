@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ask, asksAboutHealth, urgentAnswer } from "./ask.ts";
+import { ask, asksAboutHealth, asksAboutPerson, asksForAdvice, urgentAnswer } from "./ask.ts";
 
 const TODAY = new Date("2026-10-31T00:00:00Z");
 
@@ -150,4 +150,36 @@ test("a health question is recognised so it never gets a false nothing on file",
     assert.equal(asksAboutHealth(q), true, q);
   }
   for (const q of ["why?", "seduce me", "asdfghjkl"]) assert.equal(asksAboutHealth(q), false, q);
+});
+
+test("doctors and hospitals on the papers are answered, never denied", () => {
+  const doctor = run("who is my doctor");
+  assert.equal(doctor.found, true);
+  assert.match(doctor.headline, /Dr\. Meera Iyer/);
+  assert.match(run("which hospital did i go to").headline, /Ruby Hall Clinic/);
+});
+
+test("the name is not claimed to be missing", () => {
+  assert.doesNotMatch(run("what is my name").headline, /do not have/);
+});
+
+test("anything about the person skips the think only step", () => {
+  for (const q of ["hows my health lately bbg", "rate my health out of 10", "mera hb kitna hai", "do i have anaemia"]) {
+    assert.equal(asksAboutPerson(q), true, q);
+  }
+  for (const q of ["yoo", "what is dengue", "thanks", "write a python script"]) {
+    assert.equal(asksAboutPerson(q), false, q);
+  }
+});
+
+test("a request for advice is recognised", () => {
+  for (const q of ["which test should i repeat", "what home remedy raises hemoglobin", "can i stop my medicine"]) {
+    assert.equal(asksForAdvice(q), true, q);
+  }
+  assert.equal(asksForAdvice("what is my hb"), false);
+});
+
+test("not being able to reach a doctor gets a kind fixed reply", () => {
+  assert.match(urgentAnswer("pls i cant go to a dr rn its too late").headline, /112/);
+  assert.match(urgentAnswer("it is the middle of the night").headline, /112/);
 });

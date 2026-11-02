@@ -285,10 +285,34 @@ export function asksAboutHealth(question: string) {
   return HEALTH_WORDS.test(question.toLowerCase());
 }
 
+const PERSONAL =
+  /\b(my|mera|meri|mere|mujhe|her|his|papa|mummy|am i|do i|did i|should i|can i|will i|have i|how am)\b/;
+
+export function asksAboutPerson(question: string) {
+  return PERSONAL.test(question.toLowerCase());
+}
+
+const ADVICE =
+  /\b(should i|which test|what test|home remed\w*|what should i (eat|do)|what do i do|can i (stop|start|take|eat)|how much .*(take|eat))\b/;
+
+export function asksForAdvice(question: string) {
+  return ADVICE.test(question.toLowerCase());
+}
+
+const CANNOT_REACH =
+  /\b((can'?t|cannot|unable to|no way to) (go|get|reach|see|visit)[a-z ]*(dr|doctor|hospital)|middle of the night)\b/;
+
 const FRIGHTENED = /\b(am i dying|am i going to die|will i die|going to die|gonna die)\b/;
 
 export function urgentAnswer(question: string): AskAnswer | null {
   const asked = question.toLowerCase();
+  if (CANNOT_REACH.test(asked)) {
+    return answer(
+      "That sounds stressful, and I am sorry. If anything feels urgent right now, please call 112 or go to the nearest hospital, they are open all night. If you would like, I can go through your reports with you in the meantime.",
+      [],
+      [],
+    );
+  }
   if (FRIGHTENED.test(asked)) {
     return answer(
       "That sounds really frightening, and I am sorry you are feeling this. I cannot answer that from papers, only a doctor can. If you feel unwell right now, please call 112 or go to the nearest hospital. If you just want to understand your reports, I can go through them with you.",
@@ -445,6 +469,32 @@ export function ask(question: string, record: AskRecord, today = new Date()): As
       docs.map(documentCitation),
       notes,
     );
+  }
+
+  if (/\bmy name\b/.test(asked)) {
+    return answer(
+      "Parchi leaves names out of its answers to keep them private, and you can see it under Family.",
+      [],
+      [],
+    );
+  }
+
+  if (tokens.some((t) => t === "doctor" || t === "doctors" || t === "dr")) {
+    const named = newestFirst(record.documents.filter((d) => d.doctor && inWindow(d.on, window)));
+    if (named.length) {
+      const names = [...new Set(named.map((d) => d.doctor))].join(", ");
+      return answer(`Your papers name ${names}.`, named.map(documentCitation), notes);
+    }
+    return answer("None of your papers could be read as naming a doctor.", [], notes, false);
+  }
+
+  if (/\b(hospitals?|clinics?)\b|\bwhich labs?\b/.test(asked)) {
+    const placed = newestFirst(record.documents.filter((d) => d.facility && inWindow(d.on, window)));
+    if (placed.length) {
+      const places = [...new Set(placed.map((d) => d.facility))].join(", ");
+      return answer(`Your papers come from ${places}.`, placed.map(documentCitation), notes);
+    }
+    return answer("None of your papers could be read as naming a hospital or clinic.", [], notes, false);
   }
 
   const kind = KINDS.find((k) =>

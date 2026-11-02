@@ -6,6 +6,8 @@ import type { AskAnswer, AskRecord } from "@/server/ask";
 import {
   ask,
   asksAboutHealth,
+  asksAboutPerson,
+  asksForAdvice,
   documentCitation,
   lineCitation,
   readingCitation,
@@ -18,6 +20,7 @@ import {
   checkReply,
   checkRoute,
   factSummary,
+  withoutVerdicts,
   parseReply,
   parseRoute,
 } from "@/server/ask-ai";
@@ -235,13 +238,18 @@ async function callModel(
 }
 
 export async function answerWithoutRecords(
+  db: SupabaseClient,
+  subjectId: string,
   question: string,
   earlier: EarlierTurn[],
   aiAllowed: boolean,
 ): Promise<AskResult | null> {
   const urgent = urgentAnswer(question);
   if (urgent) return { ...urgent, general: "", source: "search" };
-  if (!aiAllowed) return null;
+  if (!aiAllowed || asksAboutPerson(question)) return null;
+
+  const held = await loadRecord(db, subjectId);
+  if (ask(question, held).found) return null;
 
   const { raw } = await callModel(
     question,
@@ -284,7 +292,7 @@ export async function answerQuestion(
   const evidence = buildEvidence(record);
 
   const safeSummary = (): AskResult => {
-    if (plain.found) return plain;
+    if (plain.found && !asksAboutHealth(question)) return plain;
     const summary = factSummary(evidence);
     if (!summary) return plain;
     return {
@@ -322,7 +330,7 @@ export async function answerQuestion(
   }
 
   const refused = (): AskResult =>
-    plain.found || asksAboutHealth(question)
+    plain.found || asksAboutHealth(question) || earlier.some((t) => t.quotesRecords)
       ? safeSummary()
       : { ...plain, found: true, headline: REFUSED_HEADLINE, notes: [] };
 
@@ -336,7 +344,10 @@ export async function answerQuestion(
     verdict = checkReply(reply, evidence);
     if (!verdict.ok) {
       console.warn("ask: reply refused twice", verdict.reason);
-      return refused();
+      const trimmed = withoutVerdicts(reply);
+      verdict = checkReply(trimmed, evidence);
+      if (!trimmed.answer || !verdict.ok) return refused();
+      reply = trimmed;
     }
   }
 
@@ -350,6 +361,10 @@ export async function answerQuestion(
     const l = evidence.lineByRef.get(ref);
     return l ? [lineCitation(l)] : [];
   });
+
+  if (!citations.length && !reply.smalltalk && !reply.general && asksForAdvice(question)) {
+    return { ...plain, found: true, headline: REFUSED_HEADLINE, notes: [] };
+  }
 
   if (!citations.length && fallback.found && !reply.smalltalk) return plain;
 

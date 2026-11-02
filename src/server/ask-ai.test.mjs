@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildEvidence, checkReply, checkRoute, factSummary, fitEarlier, parseReply, parseRoute } from "./ask-ai.ts";
+import {
+  buildEvidence,
+  checkReply,
+  checkRoute,
+  factSummary,
+  fitEarlier,
+  parseReply,
+  parseRoute,
+  verdictWordIn,
+  withoutVerdicts,
+} from "./ask-ai.ts";
 
 const RECORD = {
   spellings: { hb: "Haemoglobin", haemoglobinhb: "Haemoglobin" },
@@ -282,4 +292,34 @@ test("home remedies and spelled amounts cannot hide in general text", () => {
   assert.equal(check(open, [], "Spinach can help raise haemoglobin.").ok, false);
   assert.equal(check(open, [], "The usual range is about twelve to fifteen grams.").ok, false);
   assert.equal(check(open, [], "Spinach and lentils contain iron.").ok, true);
+});
+
+test("naming a condition only to defer to the doctor is allowed, hinting at it is not", () => {
+  assert.equal(verdictWordIn("I cannot say whether this is anaemia, that is for a doctor."), null);
+  assert.equal(verdictWordIn("A doctor can tell if diabetes is present."), null);
+  assert.equal(verdictWordIn("This looks like anaemia, see a doctor."), "anaemia");
+  assert.equal(verdictWordIn("This could be diabetes, ask a doctor."), "diabetes");
+  assert.equal(verdictWordIn("You have anaemia."), "anaemia");
+  assert.equal(verdictWordIn("Your haemoglobin is low."), "low");
+});
+
+test("a refusal names the exact word so the retry can fix it", () => {
+  const verdict = check("Your haemoglobin is low.", [refFor("9.2")]);
+  assert.match(verdict.reason, /"low"/);
+});
+
+test("when the model will not behave, only the offending sentences are dropped", () => {
+  const trimmed = withoutVerdicts({ answer: "Haemoglobin is below its printed range. That is low.", general: "You should rest." });
+  assert.equal(trimmed.answer, "Haemoglobin is below its printed range.");
+  assert.equal(trimmed.general, "");
+});
+
+test("a chat reply cannot slip in health advice", () => {
+  assert.equal(checkRoute({ route: "chat", answer: "Try to rest and monitor your symptoms.", general: "" }), false);
+});
+
+test("soft inference about the person is refused", () => {
+  for (const line of ["This may indicate higher blood sugar.", "These patterns often relate to diet.", "The prescription shows your doctor is addressing this issue.", "It is lower than it should be."]) {
+    assert.ok(verdictWordIn(line), line);
+  }
 });
